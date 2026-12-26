@@ -32,3 +32,7 @@ Review [the rules](RULES.md) and [report schema](docs/report.schema.json) togeth
 ## Prepare a release
 
 Update the version, release notes and pinned examples. Run `python scripts/build_release.py ../lyric-assets` with a fresh directory and check `SHA256SUMS` inside it using `sha256sum -c SHA256SUMS` or `shasum -a 256 -c SHA256SUMS`. The script only assembles files locally. Publish the reviewed commit after its checks pass and verify the downloads against the same manifest.
+
+## Cross-platform checks
+
+The required workflow checks Linux and Windows, then runs coverage and a release rehearsal. [macOS compatibility](.github/workflows/macos.yml) runs separately for each branch push and for pull requests from forks. On a same-repository PR, read the push result for that commit. If GitHub cannot allocate a Mac, run the suite from a clean checkout on macOS before releasing. Record the tested commit, Python version and architecture.
