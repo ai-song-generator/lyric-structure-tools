@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lightweight lyric structure and syllable pacing checker (stdlib only)."""
+"""Check lyric structure and estimate English syllables offline."""
 
 from __future__ import annotations
 
@@ -7,13 +7,17 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
-SECTION_RE = re.compile(r"^\s*\[([^\]]+)\]\s*$")
-WORD_RE = re.compile(r"[A-Za-z']+")
+VERSION = "0.1.0"
+SECTION_RE = re.compile(r"\[([^\[\]]*)\]")
+CHORUS_RE = re.compile(r"(?:final )?(?:chorus|hook)(?: [0-9]+)?")
+WORD_RE = re.compile(r"[a-zA-Z]+(?:['’][a-zA-Z]+)*")
 
 
 def estimate_word_syllables(word: str) -> int:
+    """Approximate spoken English using vowel groups and common silent endings."""
     cleaned = re.sub(r"[^a-z]", "", word.lower())
     if not cleaned:
         return 0
@@ -21,117 +25,191 @@ def estimate_word_syllables(word: str) -> int:
         return 1
     cleaned = re.sub(r"(?:[^laeiouy]es|ed|[^laeiouy]e)$", "", cleaned)
     cleaned = re.sub(r"^y", "", cleaned)
-    groups = re.findall(r"[aeiouy]{1,2}", cleaned)
-    return max(1, len(groups))
+    return max(1, len(re.findall(r"[aeiouy]{1,2}", cleaned)))
 
 
-def estimate_line_syllables(line: str) -> int:
-    return sum(estimate_word_syllables(w) for w in WORD_RE.findall(line))
+def english_counts(line: str) -> tuple[int, int] | None:
+    """Count the entire line or skip it. Never count just the ASCII fragments."""
+    for char in line:
+        if char.isnumeric():
+            return None
+        if not char.isascii() and (char.isalpha() or unicodedata.category(char).startswith("M")):
+            return None
+    words = WORD_RE.findall(line)
+    if not words:
+        return None
+    return len(words), sum(estimate_word_syllables(word) for word in words)
 
 
-def analyze_lyrics(text: str, max_syllables: int = 14) -> dict:
-    lines = text.splitlines()
+def estimate_line_syllables(line: str) -> int | None:
+    counts = english_counts(line)
+    return counts[1] if counts else None
+
+
+def analyze_lyrics(
+    text: str,
+    max_syllables: int = 14,
+    *,
+    require_chorus: bool = True,
+    structure_only: bool = False,
+    redact: bool = False,
+) -> dict:
+    lines = text.lstrip("\ufeff").splitlines()
     sections: list[dict] = []
-    current_section: dict | None = None
     warnings: list[str] = []
     long_lines: list[dict] = []
+    unestimated: list[int] = []
+    has_chorus = False
+    in_chorus = False
 
-    for idx, raw in enumerate(lines, start=1):
-        stripped = raw.strip()
-        if not stripped:
+    for number, raw in enumerate(lines, start=1):
+        line = raw.strip()
+        if not line:
             continue
 
-        sec_match = SECTION_RE.match(stripped)
-        if sec_match:
-            if idx > 1 and lines[idx - 2].strip() != "":
-                warnings.append(f"Line {idx}: consider adding a blank line before [{sec_match.group(1)}].")
-            current_section = {"name": sec_match.group(1).strip(), "line_number": idx, "lines": 0, "words": 0}
-            sections.append(current_section)
+        header = SECTION_RE.fullmatch(line)
+        if header or not sections:
+            if header:
+                name = header.group(1).strip()
+                if not name:
+                    warnings.append(f"Line {number}: Give this section a name inside the brackets.")
+                    name = "Unlabeled"
+                if number > 1 and lines[number - 2].strip():
+                    warnings.append(f"Line {number}: Add a blank line before this section.")
+            else:
+                name = "Unlabeled"
+                warnings.append(f"Line {number}: Lyrics appear before the first section label.")
+
+            normalized = " ".join(name.casefold().split())
+            in_chorus = bool(CHORUS_RE.fullmatch(normalized))
+            sections.append({
+                "name": f"Section {len(sections) + 1}" if redact else name,
+                "line_number": number,
+                "lines": 0,
+                "words": None if structure_only else 0,
+            })
+            if header:
+                continue
+
+        if not any(char.isalnum() for char in line):
+            warnings.append(f"Line {number}: No letters or numbers found. Skipping this line.")
             continue
 
-        if current_section is None:
-            current_section = {"name": "Unlabeled", "line_number": idx, "lines": 0, "words": 0}
-            sections.append(current_section)
+        section = sections[-1]
+        section["lines"] += 1
+        if in_chorus:
+            has_chorus = True
+        if structure_only:
+            continue
 
-        words = WORD_RE.findall(stripped)
-        syllables = estimate_line_syllables(stripped)
-        current_section["lines"] += 1
-        current_section["words"] += len(words)
-
-        if syllables > max_syllables:
-            long_lines.append(
-                {
-                    "line_number": idx,
-                    "section": current_section["name"],
-                    "syllables": syllables,
-                    "text": stripped,
-                }
+        counts = english_counts(line)
+        if counts is None:
+            section["words"] = None
+            unestimated.append(number)
+            warnings.append(
+                f"Line {number}: English estimates unavailable for this text. "
+                "Use --structure-only to check labels alone."
             )
+            continue
 
-    section_names = [s["name"].lower() for s in sections]
-    if not any("chorus" in n or "hook" in n for n in section_names):
-        warnings.append("No [Chorus] or [Hook] section marker found.")
+        words, syllables = counts
+        if section["words"] is not None:
+            section["words"] += words
+        if syllables > max_syllables:
+            item = {"line_number": number, "section": section["name"], "syllables": syllables}
+            if not redact:
+                item["text"] = line
+            long_lines.append(item)
 
-    if any(n == "unlabeled" for n in section_names):
-        warnings.append("Some lyric lines appear before the first [Section] marker.")
+    if not sections:
+        warnings.append("Empty draft. Add a section and a lyric line.")
+    for section in sections:
+        if not section["lines"]:
+            warnings.append(f"Line {section['line_number']}: Empty section. Add lyrics or remove the label.")
+    if require_chorus and not has_chorus:
+        warnings.append("Missing a non-empty [Chorus] or [Hook]. Use --no-chorus to allow this form.")
 
     return {
         "total_sections": len(sections),
         "total_lyric_lines": sum(s["lines"] for s in sections),
-        "total_words": sum(s["words"] for s in sections),
-        "max_syllables_threshold": max_syllables,
+        "total_words": None if (structure_only or unestimated) else sum(s["words"] for s in sections),
+        "max_syllables_threshold": None if structure_only else max_syllables,
         "sections": sections,
         "long_lines": long_lines,
+        "unestimated_lines": unestimated,
         "warnings": warnings,
     }
 
 
 def format_report(result: dict) -> str:
+    def display(count):
+        return count if count is not None else "n/a"
+
+    def quantity(count, unit):
+        return f"{display(count)} {unit}" + ("" if count == 1 else "s")
+
     out = [
-        f"Sections: {result['total_sections']} | Lyric lines: {result['total_lyric_lines']} | Words: {result['total_words']}",
+        f"Sections: {result['total_sections']} | Lyric lines: {result['total_lyric_lines']} "
+        f"| Words: {display(result['total_words'])}",
         "",
         "Section breakdown:",
     ]
     for sec in result["sections"]:
-        out.append(f"  - [{sec['name']}] (line {sec['line_number']}): {sec['lines']} lines, {sec['words']} words")
+        out.append(
+            f"  - [{sec['name']}] (line {sec['line_number']}): "
+            f"{quantity(sec['lines'], 'line')}, {quantity(sec['words'], 'word')}"
+        )
 
     if result["long_lines"]:
-        out.append("")
-        out.append(f"Lines over {result['max_syllables_threshold']} estimated syllables:")
+        out.extend(["", f"Lines over {result['max_syllables_threshold']} estimated syllables:"])
         for item in result["long_lines"]:
-            out.append(f"  - Line {item['line_number']} [{item['section']}] (~{item['syllables']} syl): {item['text']}")
+            suffix = f": {item['text']}" if "text" in item else ""
+            out.append(f"  - Line {item['line_number']} [{item['section']}] (~{item['syllables']} syl){suffix}")
 
     if result["warnings"]:
-        out.append("")
-        out.append("Warnings:")
-        for w in result["warnings"]:
-            out.append(f"  - {w}")
+        out.extend(["", "Warnings:"])
+        out.extend(f"  - {warning}" for warning in result["warnings"])
 
     if not result["long_lines"] and not result["warnings"]:
-        out.append("")
-        out.append("Checks passed: clean section tags and balanced line lengths.")
+        out.extend(["", "Checks passed."])
 
     return "\n".join(out)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Check lyric section tags and syllable pacing.")
-    parser.add_argument("file", help="Path to a plain-text lyrics file")
-    parser.add_argument("--max-syllables", type=int, default=14, help="Max estimated syllables per line (default: 14)")
-    parser.add_argument("--json", action="store_true", help="Output result as JSON")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
+    parser.add_argument("file", help="UTF-8 lyric file, or - for standard input")
+    parser.add_argument("--json", action="store_true", help="Output JSON")
+    parser.add_argument("--redact", action="store_true", help="Hide lyric text and section names in reports")
+    parser.add_argument("--strict", action="store_true", help="Exit 1 for warnings or over-limit lines")
+    parser.add_argument("--no-chorus", action="store_true", help="Allow songs without a chorus or hook")
+    pacing = parser.add_mutually_exclusive_group()
+    pacing.add_argument("--structure-only", action="store_true", help="Skip word and syllable estimates")
+    pacing.add_argument("--max-syllables", type=int, default=14, help="Estimated syllable limit (default 14)")
     args = parser.parse_args()
+    if args.max_syllables < 1:
+        parser.error("--max-syllables must be a positive integer")
 
-    path = Path(args.file)
-    if not path.is_file():
-        print(f"Error: file not found: {path}", file=sys.stderr)
-        return 1
+    try:
+        if args.file == "-":
+            text = sys.stdin.buffer.read().decode("utf-8-sig")
+        else:
+            path = Path(args.file)
+            if not path.is_file():
+                parser.error("expected a readable file or - for standard input")
+            text = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        parser.error("the input must be UTF-8 text")
+    except OSError:
+        parser.error("could not read input. Check file permissions")
 
-    result = analyze_lyrics(path.read_text(encoding="utf-8"), max_syllables=args.max_syllables)
-    if args.json:
-        print(json.dumps(result, indent=2, ensure_ascii=False))
-    else:
-        print(format_report(result))
-    return 0
+    result = analyze_lyrics(
+        text, args.max_syllables, require_chorus=not args.no_chorus,
+        structure_only=args.structure_only, redact=args.redact,
+    )
+    print(json.dumps(result, indent=2, ensure_ascii=False) if args.json else format_report(result))
+    return 1 if args.strict and (result["warnings"] or result["long_lines"]) else 0
 
 
 if __name__ == "__main__":
