@@ -1,0 +1,834 @@
+{
+  "schema_version": 1,
+  "rules_version": "0.2.0",
+  "cases": [
+    {
+      "id": "verse-hook",
+      "input": "[Verse]\nSoap at the seam\n\n[Hook]\nLet it spin",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": []
+      }
+    },
+    {
+      "id": "missing-separator",
+      "input": "[Verse]\nThe empty chair\n[Hook]\nTurn",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 2,
+        "findings": [{"rule_id": "label.spacing", "line_number": 3, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "verse-only",
+      "input": "[Verse 2]\nThe street goes still",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "verse-opt-out",
+      "input": "[Verse 2]\nThe buses start to move",
+      "options": {"require_chorus": false},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": []
+      }
+    },
+    {
+      "id": "pre-chorus",
+      "input": "[Pre-Chorus]\nCoins in my pocket",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "post-chorus",
+      "input": "[Post-Chorus]\nBlue after blue",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "numbered-chorus",
+      "input": "[Chorus 2]\nA copper sky",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": []
+      }
+    },
+    {
+      "id": "final-spacing",
+      "input": "[Final   CHORUS]\nDrift with the steam",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": []
+      }
+    },
+    {
+      "id": "empty-then-hook",
+      "input": "[Chorus]\n\n[Hook]\nClouds in the drum",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "section.empty", "line_number": 1, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "empty-chorus",
+      "input": "[Chorus]\n  ",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 0,
+        "findings": [{"rule_id": "section.empty", "line_number": 1, "severity": "warning"}, {"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "orphan-line",
+      "input": "Cold tile\n\n[Chorus]\nGleam",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 2,
+        "findings": [{"rule_id": "label.missing", "line_number": 1, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "all-instrumental",
+      "input": "[Instrumental]",
+      "options": {"require_chorus": false},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 0,
+        "findings": [{"rule_id": "draft.no_lyrics", "line_number": null, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "at-limit",
+      "input": "[Hook]\nTurn it twice",
+      "options": {"max_syllables": 3},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": []
+      }
+    },
+    {
+      "id": "over-limit",
+      "input": "[Hook]\nSpin it once",
+      "options": {"max_syllables": 2},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "english.limit", "line_number": 2, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "curly-apostrophe",
+      "input": "[Hook]\nDon’t wait",
+      "options": {"max_syllables": 2},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": []
+      }
+    },
+    {
+      "id": "chinese-skipped",
+      "input": "[Chorus]\n窗外微光",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "english.unavailable", "line_number": 2, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "chinese-structure",
+      "input": "[Chorus]\n巷口清风",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": []
+      }
+    },
+    {
+      "id": "mixed-script",
+      "input": "[Verse]\nRain 又落下\n\n[Hook]\nSoft steps",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 2,
+        "findings": [{"rule_id": "english.unavailable", "line_number": 2, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "accent-structure",
+      "input": "[Hook]\nLuz de café",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": []
+      }
+    },
+    {
+      "id": "number-skipped",
+      "input": "[Hook]\n2 minutes left",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "english.unavailable", "line_number": 2, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "empty-draft",
+      "input": "",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 0,
+        "findings": [{"rule_id": "draft.empty", "line_number": null, "severity": "warning"}, {"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "blank-opt-out",
+      "input": "  \r\n   ",
+      "options": {"require_chorus": false},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 0,
+        "findings": [{"rule_id": "draft.empty", "line_number": null, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "empty-name",
+      "input": "[ ]\nLast bus\n\n[Hook]\nHold on",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 2,
+        "findings": [{"rule_id": "label.empty", "line_number": 1, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "adjacent-labels",
+      "input": "[Hook]\n[Verse][Bridge]",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 0,
+        "findings": [{"rule_id": "label.malformed", "line_number": 2, "severity": "warning"}, {"rule_id": "section.empty", "line_number": 1, "severity": "warning"}, {"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "trailing-words",
+      "input": "[Chorus]\n\n[Verse] More words",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 0,
+        "findings": [{"rule_id": "label.malformed", "line_number": 3, "severity": "warning"}, {"rule_id": "section.empty", "line_number": 1, "severity": "warning"}, {"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "unclosed-bracket",
+      "input": "[Hook]\nWait\n[Verse",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "label.malformed", "line_number": 3, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "stray-bracket",
+      "input": "[Chorus]\nVerse]",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 0,
+        "findings": [{"rule_id": "label.malformed", "line_number": 2, "severity": "warning"}, {"rule_id": "section.empty", "line_number": 1, "severity": "warning"}, {"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "nested-label",
+      "input": "[[Chorus]]",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 0,
+        "findings": [{"rule_id": "label.malformed", "line_number": 1, "severity": "warning"}, {"rule_id": "draft.empty", "line_number": null, "severity": "warning"}, {"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "inline-label",
+      "input": "[Verse]\nTurn [Hook]\n\n[Hook]\nWait",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "label.malformed", "line_number": 2, "severity": "warning"}, {"rule_id": "section.empty", "line_number": 1, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "no-vocal-text",
+      "input": "[Hook]\n♪ …",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 0,
+        "findings": [{"rule_id": "line.empty", "line_number": 2, "severity": "warning"}, {"rule_id": "section.empty", "line_number": 1, "severity": "warning"}, {"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "custom-label",
+      "input": "[Lights dim]\nClocks start\n\n[Hook]\nHold on",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "roles": ["other", "chorus"]
+      }
+    },
+    {
+      "id": "hookup-is-not-hook",
+      "input": "[Hookup]\nLast bus",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "bom-crlf",
+      "input": "﻿\r\n [Hook] \r\nStay\r\n\r\n[Instrumental Break]\r\n",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": [],
+        "line_numbers": [[3], []]
+      }
+    },
+    {
+      "id": "instrumental-outro",
+      "input": "[Hook]\nRain taps\n\n[Instrumental Outro]",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": [],
+        "roles": ["chorus", "instrumental"]
+      }
+    },
+    {
+      "id": "instrumental-intro",
+      "input": "[Instrumental Intro]\n\n[Chorus]\nKeys ring",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": [],
+        "roles": ["instrumental", "chorus"]
+      }
+    },
+    {
+      "id": "solo-numbered",
+      "input": "[Guitar Solo 2]\n\n[Hook]\nLast train",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": []
+      }
+    },
+    {
+      "id": "instrumental-bridge",
+      "input": "[Hook]\nClick\n\n[Instrumental]\n\n[Hook]\nClack",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": []
+      }
+    },
+    {
+      "id": "custom-non-solo",
+      "input": "[Solo Vocal]\n\n[Hook]\nRain taps",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "section.empty", "line_number": 1, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "empty-rap-break",
+      "input": "[Rap Break]\n\n[Hook]\nClocks start",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "section.empty", "line_number": 1, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "empty-intro",
+      "input": "[Intro]\n\n[Hook]\nOne light",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "section.empty", "line_number": 1, "severity": "warning"}]
+      }
+    },
+    {
+      "id": "no-chorus-with-solo",
+      "input": "[Verse]\nThe moon dips\n\n[Piano Solo]",
+      "options": {"require_chorus": false},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": []
+      }
+    },
+    {
+      "id": "chinese-labels",
+      "input": "[主歌1]\n雨滴答\n\n[间奏]\n\n[副歌]\n再等一站",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "roles": ["verse", "instrumental", "chorus"],
+        "total_words": null,
+        "syllables": [[null], [], [null]]
+      }
+    },
+    {
+      "id": "chinese-label-english-text",
+      "input": "[副歌 2]\nKeep the light on",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": [],
+        "total_words": 4
+      }
+    },
+    {
+      "id": "japanese-structure",
+      "input": "[サビ]\n雨の街",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": []
+      }
+    },
+    {
+      "id": "korean-structure",
+      "input": "[후렴]\n밤거리",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": []
+      }
+    },
+    {
+      "id": "spanish-structure",
+      "input": "[Estrofa]\nLa tarde\n\n[Estribillo]\nLuz de café",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "roles": ["verse", "chorus"]
+      }
+    },
+    {
+      "id": "french-structure",
+      "input": "[Couplet]\nDu thé\n\n[Refrain]\nUne nuit",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "roles": ["verse", "chorus"]
+      }
+    },
+    {
+      "id": "accent-decomposed",
+      "input": "[Hook]\nCafé",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "english.unavailable", "line_number": 2, "severity": "warning"}],
+        "unestimated_lines": [2],
+        "total_words": null
+      }
+    },
+    {
+      "id": "mixed-partial",
+      "input": "[Verse]\n海风\n\n[Hook]\nSpin it twice",
+      "options": {"max_syllables": 2},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 2,
+        "findings": [{"rule_id": "english.unavailable", "line_number": 2, "severity": "warning"}, {"rule_id": "english.limit", "line_number": 5, "severity": "warning"}],
+        "syllables": [[null], [3]],
+        "total_words": null
+      }
+    },
+    {
+      "id": "audible-ed",
+      "input": "[Hook]\nWaited\nNeeded\nWanted",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 3,
+        "findings": [],
+        "syllables": [[2, 2, 2]]
+      }
+    },
+    {
+      "id": "silent-ed",
+      "input": "[Hook]\nPlayed\nWalked\nKissed\nStayed",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 4,
+        "findings": [],
+        "syllables": [[1, 1, 1, 1]]
+      }
+    },
+    {
+      "id": "silent-e-and-le",
+      "input": "[Chorus]\nA little paper boat\nWide white sails",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "syllables": [[6, 3]]
+      }
+    },
+    {
+      "id": "ed-over-limit",
+      "input": "[Hook]\nWaited needed wanted",
+      "options": {"max_syllables": 5},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "english.limit", "line_number": 2, "severity": "warning"}],
+        "syllables": [[6]]
+      }
+    },
+    {
+      "id": "apostrophes-dash",
+      "input": "[Hook]\nDon't—stop\nIt’s half-past ten",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "syllables": [[2, 4]],
+        "total_words": 6
+      }
+    },
+    {
+      "id": "short-sample",
+      "input": "[Hook]\nGo\nThe last train rolls back through the town",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "rhythm_outliers": []
+      }
+    },
+    {
+      "id": "at-relative-threshold",
+      "input": "[Hook]\nKeep the light on by dusk\nThe gate is shut by dusk\nI run back to the old gate at dusk",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 3,
+        "findings": [{"rule_id": "rhythm.outlier", "line_number": 4, "severity": "advice"}],
+        "syllables": [[6, 6, 9]],
+        "rhythm_outliers": [{"line_number": 4, "syllables": 9, "median_syllables": 6, "syllable_delta": 3}]
+      }
+    },
+    {
+      "id": "below-relative-threshold",
+      "input": "[Hook]\nThe last train rolls back through the town\nThe last train rolls back through the town\nThe last train rolls back through the town in the rain",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 3,
+        "findings": [],
+        "syllables": [[8, 8, 11]],
+        "rhythm_outliers": []
+      }
+    },
+    {
+      "id": "below-absolute-threshold",
+      "input": "[Hook]\nRed\nBlue\nI see you",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 3,
+        "findings": [],
+        "rhythm_outliers": []
+      }
+    },
+    {
+      "id": "short-outlier",
+      "input": "[Hook]\nWait\nKeep the light on\nKeep the gate wide",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 3,
+        "findings": [{"rule_id": "rhythm.outlier", "line_number": 2, "severity": "advice"}],
+        "rhythm_outliers": [{"line_number": 2, "syllables": 1, "median_syllables": 4, "syllable_delta": -3}]
+      }
+    },
+    {
+      "id": "mixed-rhythm",
+      "input": "[Hook]\nWait\n海风\nKeep the light on\nKeep the gate wide",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 4,
+        "findings": [{"rule_id": "english.unavailable", "line_number": 3, "severity": "warning"}, {"rule_id": "rhythm.outlier", "line_number": 2, "severity": "advice"}],
+        "syllables": [[1, null, 4, 4]]
+      }
+    },
+    {
+      "id": "separate-section-medians",
+      "input": "[Verse]\nThe last train rolls back through the town\nThe last train rolls back through the town\nThe last train rolls back through the town\n\n[Hook]\nRed\nGold\nBlue",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 6,
+        "findings": [],
+        "medians": [8, 1],
+        "rhythm_outliers": []
+      }
+    },
+    {
+      "id": "half-median",
+      "input": "[Hook]\nRed\nRed and blue\nAnd green and gold\nA row of lights in the snow",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 4,
+        "findings": [{"rule_id": "rhythm.outlier", "line_number": 5, "severity": "advice"}],
+        "medians": [3.5]
+      }
+    },
+    {
+      "id": "reordered-lines",
+      "input": "[Chorus]\nWhite\nGold\n\n[Hook]\nGold\nWhite",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 4,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 5, "previous_lines": 2, "current_lines": 2, "match": "reordered", "shared_lines": 2, "new_lines": []}]
+      }
+    },
+    {
+      "id": "repeat-punctuation",
+      "input": "[Chorus]\nDon't go!\n\n[Final Hook]\nDON’T   GO.",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "repeat", "shared_lines": 1, "new_lines": []}]
+      }
+    },
+    {
+      "id": "duplicate-line-count",
+      "input": "[Hook]\nRow\nRide\n\n[Hook]\nRow\nRow",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 4,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 5, "previous_lines": 2, "current_lines": 2, "match": "variation", "shared_lines": 1, "new_lines": [7]}]
+      }
+    },
+    {
+      "id": "three-hooks",
+      "input": "[Hook]\nHold\n\n[Verse]\nA key\n\n[Chorus]\nWait\n\n[Final Chorus]\nWait",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 4,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 7, "previous_lines": 1, "current_lines": 1, "match": "no_shared_lines", "shared_lines": 0, "new_lines": [8]}, {"rule_id": "chorus.return", "previous_section": 7, "current_section": 10, "previous_lines": 1, "current_lines": 1, "match": "repeat", "shared_lines": 1, "new_lines": []}]
+      }
+    },
+    {
+      "id": "unicode-repeat",
+      "input": "[副歌]\n雨落。\n\n[副歌2]\n雨落！",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "repeat", "shared_lines": 1, "new_lines": []}]
+      }
+    },
+    {
+      "id": "three-verses",
+      "input": "[Verse 1]\nRed\n\n[Hook]\nRain\n\n[Verse 2]\nOne red leaf\nBlue\n\n[Verse 3]\nTwo leaves",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 5,
+        "findings": [],
+        "verse_comparisons": [{"rule_id": "verse.balance", "previous_section": 1, "current_section": 7, "previous_lines": 1, "current_lines": 2, "pairs": [{"previous_line": 2, "current_line": 8, "syllable_delta": 2}]}, {"rule_id": "verse.balance", "previous_section": 7, "current_section": 11, "previous_lines": 2, "current_lines": 1, "pairs": [{"previous_line": 8, "current_line": 12, "syllable_delta": -1}]}]
+      }
+    },
+    {
+      "id": "verse-unavailable-pair",
+      "input": "[Verse]\n微光\nBlue\n\n[Verse]\nGreen\nDark blue\n\n[Hook]\nLook",
+      "options": {},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 5,
+        "findings": [{"rule_id": "english.unavailable", "line_number": 2, "severity": "warning"}],
+        "verse_comparisons": [{"rule_id": "verse.balance", "previous_section": 1, "current_section": 5, "previous_lines": 2, "current_lines": 2, "pairs": [{"previous_line": 3, "current_line": 7, "syllable_delta": 1}]}]
+      }
+    },
+    {
+      "id": "verse-structure-only",
+      "input": "[主歌1]\n旧街\n\n[副歌]\n路灯\n\n[主歌2]\n新桥\n花园",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 4,
+        "findings": [],
+        "verse_comparisons": [{"rule_id": "verse.balance", "previous_section": 1, "current_section": 7, "previous_lines": 1, "current_lines": 2, "pairs": []}]
+      }
+    },
+    {
+      "id": "night-train",
+      "input": "[Verse 1]\nRoof beams shake\nOne wheel groans\nThe last train rolls back through the town\n\n[Chorus]\nKeep the light on\nKeep the gate wide\n\n[Verse 2]\nKeys hit tin\nOne latch clicks\nThe train stops\n\n[Final Chorus]\nKeep the light on\nI am home now\n",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 10,
+        "findings": [{"rule_id": "rhythm.outlier", "line_number": 4, "severity": "advice"}],
+        "verse_comparisons": [{"rule_id": "verse.balance", "previous_section": 1, "current_section": 10, "previous_lines": 3, "current_lines": 3, "pairs": [{"previous_line": 2, "current_line": 11, "syllable_delta": 0}, {"previous_line": 3, "current_line": 12, "syllable_delta": 0}, {"previous_line": 4, "current_line": 13, "syllable_delta": -5}]}],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 6, "current_section": 15, "previous_lines": 2, "current_lines": 2, "match": "variation", "shared_lines": 1, "new_lines": [17]}]
+      }
+    },
+    {
+      "id": "layout-pop",
+      "input": "[Intro]\nWind in the wires\n\n[Verse 1]\nA moth hits the glass\n\n[Pre-Chorus]\nThe clock cuts out\n\n[Chorus]\nLeave the porch light low\n\n[Verse 2]\nWe turn down the lamp\n\n[Pre-Chorus]\nThe clock cuts out\n\n[Chorus]\nLeave the porch light low\n\n[Bridge]\nTwo wings fold\n\n[Chorus]\nLeave the porch light low",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 9,
+        "findings": [],
+        "total_sections": 9
+      }
+    },
+    {
+      "id": "layout-rnb-neo-soul",
+      "input": "[Intro]\nWind in the wires\n\n[Verse 1]\nA moth hits the glass\n\n[Chorus]\nLeave the porch light low\n\n[Verse 2]\nWe turn down the lamp\n\n[Chorus]\nLeave the porch light low\n\n[Bridge]\nTwo wings fold\n\n[Outro]\nDawn slips in",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 7,
+        "findings": [],
+        "total_sections": 7
+      }
+    },
+    {
+      "id": "layout-kpop-synth-pop",
+      "input": "[Intro]\nWind in the wires\n\n[Verse 1]\nA moth hits the glass\n\n[Pre-Chorus]\nThe clock cuts out\n\n[Chorus]\nLeave the porch light low\n\n[Rap Break]\nClick, tap, tick, then hush\n\n[Pre-Chorus]\nThe clock cuts out\n\n[Chorus]\nLeave the porch light low\n\n[Bridge]\nTwo wings fold\n\n[Final Chorus]\nKeep the porch light low",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 9,
+        "findings": [],
+        "total_sections": 9
+      }
+    },
+    {
+      "id": "layout-acoustic-folk",
+      "input": "[Intro]\nWind in the wires\n\n[Verse 1]\nA moth hits the glass\n\n[Chorus]\nLeave the porch light low\n\n[Verse 2]\nWe turn down the lamp\n\n[Chorus]\nLeave the porch light low\n\n[Bridge]\nTwo wings fold\n\n[Final Chorus]\nKeep the porch light low\n\n[Outro]\nDawn slips in",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 8,
+        "findings": [],
+        "total_sections": 8
+      }
+    },
+    {
+      "id": "layout-hip-hop-boom-bap",
+      "input": "[Intro]\nWind in the wires\n\n[Verse 1]\nA moth hits the glass\n\n[Hook]\nLeave the porch light low\n\n[Verse 2]\nWe turn down the lamp\n\n[Hook]\nLeave the porch light low\n\n[Outro]\nDawn slips in",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 6,
+        "findings": [],
+        "total_sections": 6
+      }
+    },
+    {
+      "id": "layout-country-pop",
+      "input": "[Intro]\nWind in the wires\n\n[Verse 1]\nA moth hits the glass\n\n[Chorus]\nLeave the porch light low\n\n[Verse 2]\nWe turn down the lamp\n\n[Chorus]\nLeave the porch light low\n\n[Bridge]\nTwo wings fold\n\n[Guitar Solo]\n\n[Chorus]\nLeave the porch light low",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 7,
+        "findings": [],
+        "total_sections": 8
+      }
+    },
+    {
+      "id": "layout-indie-rock",
+      "input": "[Intro]\nWind in the wires\n\n[Verse 1]\nA moth hits the glass\n\n[Chorus]\nLeave the porch light low\n\n[Verse 2]\nWe turn down the lamp\n\n[Chorus]\nLeave the porch light low\n\n[Bridge]\nTwo wings fold\n\n[Instrumental Break]\n\n[Final Chorus]\nKeep the porch light low",
+      "options": {},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 7,
+        "findings": [],
+        "total_sections": 8
+      }
+    }
+  ]
+}
