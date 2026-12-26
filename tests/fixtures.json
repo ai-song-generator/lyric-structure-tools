@@ -1018,6 +1018,28 @@
         "findings": [{"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}],
         "roles": ["other", "other"]
       }
+    },
+    {
+      "id": "full-width-numbered-localized-labels",
+      "input": "[Verse \uff10]\nplaceholder\n\n[\u4e3b\u6b4c\uff11]\nplaceholder\n\n[\u526f\u6b4c\uff12]\nplaceholder\n\n[\u30b5\u30d3 \uff13]\nplaceholder\n\n[\ud6c4\ub834\uff14]\nplaceholder\n\n[Refr\u00e3o \uff15\uff16]\nplaceholder\n\n[Hook\uff17\uff18\uff19]\nplaceholder\n\n[Chorus\uff11\uff10]\nplaceholder",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 8,
+        "findings": [],
+        "roles": ["verse", "verse", "chorus", "chorus", "chorus", "chorus", "chorus", "chorus"]
+      }
+    },
+    {
+      "id": "full-width-numbered-labels-stay-complete",
+      "input": "[Pre-Chorus\uff12]\nplaceholder\n\n[\u526f\u6b4c\uff12\u6bb5]\nplaceholder",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 2,
+        "findings": [{"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}],
+        "roles": ["other", "other"]
+      }
     }
   ]
 }
