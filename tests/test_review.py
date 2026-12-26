@@ -217,6 +217,25 @@ class PronunciationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             analyze_lyrics("[Hook]\nRain", max_syllables=0)
 
+    def test_parse_cmudict_strips_leading_bom_on_first_row(self):
+        plain_rows = ["rain R EY1 N", "train T R EY1 N"]
+        bom_rows = ["\ufeffrain R EY1 N", "train T R EY1 N"]
+        dictionary = parse_cmudict(iter(bom_rows))
+        self.assertEqual(dictionary, parse_cmudict(iter(plain_rows)))
+        self.assertEqual(sorted(dictionary), ["rain", "train"])
+
+        report = analyze_lyrics("[Chorus]\nrain\ntrain", cmudict=dictionary, rhyme=True)
+        self.assertEqual(report["rhyme_schemes"][0]["scheme"], "AA")
+
+        single = parse_cmudict(iter(["\ufeffrain R EY1 N"]))
+        self.assertEqual(sorted(single), ["rain"])
+
+        with self.assertRaisesRegex(ValueError, "line 2"):
+            parse_cmudict(iter(["\ufeffrain R EY1 N", "train XX9"]))
+
+        later_bom = parse_cmudict(iter(["rain R EY1 N", "\ufefftrain T R EY1 N"]))
+        self.assertEqual(sorted(later_bom), ["rain"])
+
     def test_beyond_twenty_six_labels(self):
         words = [f"word{s}" for s in "abcdefghijklmnopqrstuvwxyz"] + ["extra"]
         dictionary = parse_cmudict([f"{w} AA1 " + " T" * n for n, w in enumerate(words)])
