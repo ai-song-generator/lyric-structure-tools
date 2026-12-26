@@ -5,6 +5,18 @@ on:
     branches: ['**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      image:
+        description: Choose another hosted Mac image if a job could not acquire a runner
+        type: choice
+        options: [macos-15, macos-26, macos-26-intel]
+        default: macos-15
+        required: true
+
+# A new push supersedes the old branch check. Manual retries stay independent.
+concurrency:
+  group: macos-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.image || 'auto' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -17,7 +29,7 @@ jobs:
     name: macOS compatibility
     # Forks need the PR event. A push already tests each branch in this repository.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.image || 'macos-15' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
