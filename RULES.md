@@ -1,4 +1,4 @@
-# Lyric checks, rules version 0.3.0
+# Lyric checks, rules version 0.4.0
 
 Run `python3 lyric_check.py examples/night_train.txt --json --redact` to inspect the report. Use `-` as the file name for UTF-8 standard input. Choose one output format per run. Plain text is the default, `--json` exposes all fields and `--markdown` produces a review with section and chorus tables.
 
@@ -113,9 +113,15 @@ Each `changes` entry contains `kind`, `previous_line` and `current_line`. Every 
 | `modified` | 12 | 18 |
 | `added` | | 19 |
 
-1. Pair exact normalized lines in occurrence order, first copy to first copy. `shared_lines` counts these matches. `new_lines` lists the unmatched current line numbers.
-2. Find a longest increasing sequence of earlier line numbers in current order. Keep the smaller earlier tail when two sequences have equal length. These matches are `unchanged`. Other exact matches are `moved`. Inserting a line does not mark every line below it as moved.
+### Why can a repeated line stay in place?
+
+Consider a chorus with “Stay”, “Daylight at the gate”, “Stay”. If the final chorus starts at “Daylight at the gate” and ends with “Stay”, deleting the opening line explains the entire change. The last two lines remain in order. Pairing the two first occurrences of “Stay” too early would make “Daylight at the gate” look as if it moved.
+
+1. Find a longest sequence of normalized lines that appears in both choruses in the same order. These pairs are `unchanged`. When two sequences have the same length, keep the smaller ending index in the earlier chorus. For the same ending index keep the first occurrence in the current chorus.
+2. Pair the remaining identical lines in occurrence order as `moved`. Each copy is used at most once. `shared_lines` counts both kinds of exact matches. `new_lines` lists unmatched current line numbers.
 3. Between unchanged lines, pair remaining unmatched lines in order as `modified`. Extra earlier lines are `removed` and extra current lines are `added`. This is a positional edit summary. It cannot determine the writer's intent.
+
+**Long drafts.** If one chorus is a subsequence of the other, a linear scan keeps it intact regardless of length. Otherwise the checker considers all equal-line pairs up to 100,000 candidates. For denser repetitions it limits each search to nearby copies of that line. The allowed difference in occurrence numbers is `max(1, floor(50000 / current_lines))`. This keeps memory use linear in draft size plus a fixed budget. On that fallback path the number of moves can be higher than the minimum. The total number of shared lines remains exact.
 
 ## Reusing the test cases
 
@@ -125,4 +131,4 @@ Each `changes` entry contains `kind`, `previous_line` and `current_line`. Every 
 2. Compare only the fields in `expected`. Every case specifies `strict_exit`, `total_lyric_lines` and the ordered `findings` array. Emit parsing findings as lines are read, then draft checks, then section checks and rhythm advice in section order, then the missing chorus check.
 3. For `roles`, `syllables`, `line_numbers` and `medians`, collect each section's `role`, `syllables`, `line_numbers` and `median_syllables` respectively. Other expected report fields are compared directly. Preserve array order and treat numerically equal JSON numbers as equal.
 
-Run `python3 tests/test_examples.py` to see the reference implementation's results. The Python runner checks strict process exits and JSON data. The portable cases require no dictionary. [The review tests](tests/test_review.py) cover pronunciations, output privacy, Markdown and 900 pairs of short refrains containing duplicates. Only publish invented or shareable drafts as fixtures.
+Run `python3 tests/test_examples.py` to see the reference implementation's results. The Python runner checks strict process exits and JSON data. The portable cases require no dictionary. [The review tests](tests/test_review.py) cover pronunciations, output privacy, Markdown, long repetitions and 900 pairs of short refrains. The short cases enumerate every common subsequence to verify that the checker keeps the maximum possible number of lines in order. Only publish invented or shareable drafts as fixtures.

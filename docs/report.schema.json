@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Lyric Structure Tools report, rules 0.3.0",
+  "title": "Lyric Structure Tools report, rules 0.4.0",
   "description": "A single analyzed draft. Source positions are one-based. Redaction omits long-line text and rhyme words, and replaces section names with numbered labels.",
   "type": "object",
   "additionalProperties": false,
@@ -11,7 +11,7 @@
     "rhythm_outliers", "verse_comparisons", "chorus_comparisons"
   ],
   "properties": {
-    "rules_version": {"const": "0.3.0"},
+    "rules_version": {"const": "0.4.0"},
     "estimate_mode": {"enum": ["english_heuristic", "english_cmudict", "off"]},
     "dictionary_coverage": {
       "description": "Word occurrences on eligible lines, including repeated words.",

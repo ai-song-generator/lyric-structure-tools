@@ -9,13 +9,13 @@
 
 **Which line changed in the last chorus? Which verse runs long?** Compare sections, find uneven lines and map English end rhymes on your own computer. The script uses the Python standard library. No sign-in, network request or API key.
 
-[Download the script](https://github.com/ai-song-generator/lyric-structure-tools/releases/download/v0.3.0/lyric_check.py) · [See a report](docs/lanterns.md) · [Rules](RULES.md) · [English benchmark](BENCHMARKS.md)
+[Download the script](https://github.com/ai-song-generator/lyric-structure-tools/releases/download/v0.4.0/lyric_check.py) · [See a report](docs/lanterns.md) · [Rules](RULES.md) · [English benchmark](BENCHMARKS.md)
 
 ![Terminal excerpts showing the Lanterns rhyme scheme and the lines removed, moved and rewritten in its final chorus](assets/demo.gif)
 
 ## Try it in a minute
 
-Use Python 3.8+ and [unpack the examples](https://github.com/ai-song-generator/lyric-structure-tools/archive/refs/tags/v0.3.0.zip), or run these commands.
+Use Python 3.8+ and [unpack the examples](https://github.com/ai-song-generator/lyric-structure-tools/archive/refs/tags/v0.4.0.zip), or run these commands.
 
 ```sh
 git clone https://github.com/ai-song-generator/lyric-structure-tools.git
@@ -31,6 +31,8 @@ Open [Lanterns](examples/lanterns.txt) alongside [the report](docs/lanterns.md).
 | 10 | — | The line disappeared. |
 | 12 | 18 | A word changed at the end of the phrase. |
 | — | 19 | A new line closes the song. |
+
+**Repeated lines.** Suppose a chorus reads `One / Two / One` and its return reads `Two / One`. Only the first line was cut. The checker keeps the last two in order, so the surviving “One” doesn't get marked as moved. [Matching rules](RULES.md) explain tie breaks and the limit on very dense repeats.
 
 The [small handwritten dictionary](examples/lanterns.dict) covers just the example endings. For your own work, supply a [local pronunciation dictionary](BENCHMARKS.md#reproduce-the-comparison) or leave out both flags for ordinary checks. The rhyme report uses stressed vowel sounds and the phones after them. Unresolved readings show `?`. The letters describe pronunciation within each section. A singer can make a different choice.
 
@@ -120,7 +122,7 @@ Read `warnings`, `long_lines` and `unestimated_lines` as before. The JSON report
 
 ## Reproduce the results
 
-Run `python3 tests/test_examples.py` to compare expected and actual strict exit codes, rule IDs, line numbers and selected analysis details for [90 portable cases](tests/fixtures.json). The [test runner](tests/test_examples.py) includes the original 20 cases and seven vocal layouts from the music prompt templates. A deliberate warning should return 1.
+Run `python3 tests/test_examples.py` to compare expected and actual strict exit codes, rule IDs, line numbers and selected analysis details for [92 portable cases](tests/fixtures.json). The [test runner](tests/test_examples.py) includes the original 20 cases and seven vocal layouts from the music prompt templates. A deliberate warning should return 1.
 
 Run `python3 -m unittest discover -s tests -v` for the full suite including those drafts, the walkthrough, CLI errors and redaction. The cases test reproducibility. Only you can judge how the words fit a melody.
 

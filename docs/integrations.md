@@ -49,7 +49,7 @@ A report is a Python dictionary. Choose `redact=True` before rendering with `for
 
 ## Validate a JSON report
 
-The [Draft 7 schema](report.schema.json) describes one report for `rules_version` 0.3.0. Keep the schema and checker versions together. The schema accepts redacted and ordinary reports, so validation alone cannot verify privacy. Use `rule_id` and `severity` for automation. A `null` estimate means no estimate was available.
+The [Draft 7 schema](report.schema.json) describes one report for `rules_version` 0.4.0. Keep the schema and checker versions together. The schema accepts redacted and ordinary reports, so validation alone cannot verify privacy. Use `rule_id` and `severity` for automation. A `null` estimate means no estimate was available.
 
 | CLI exit | Standard output with `--json` | How to handle it |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ Add the following entry under `repos` in your project's `.pre-commit-config.yaml
 ```yaml
 repos:
   - repo: https://github.com/ai-song-generator/lyric-structure-tools
-    rev: v0.3.0
+    rev: v0.4.0
     hooks:
       - id: lyric-structure
         files: ^lyrics/.*\.txt$

@@ -5,7 +5,7 @@ The default checker agreed with **108,508 of 115,895** eligible dictionary headw
 | Offline rules | Exact matches | Agreement | Mean absolute error | Words ending in -ces or -ges |
 | --- | ---: | ---: | ---: | ---: |
 | v0.2.0 | 102,445 | 88.39% | 0.12080 | 7 / 388 |
-| v0.3.0 | 108,508 | 93.63% | 0.06609 | 367 / 388 |
+| v0.3.0 and v0.4.0 | 108,508 | 93.63% | 0.06609 | 367 / 388 |
 
 ## Reproduce the comparison
 
