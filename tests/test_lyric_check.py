@@ -46,6 +46,14 @@ class RuleTests(unittest.TestCase):
                 self.assertEqual(len(result["warnings"]), 1)
                 self.assertIn("Missing", result["warnings"][0])
 
+    def test_full_width_numbered_labels_preserve_headings(self):
+        text = "[Verse \uff11]\nplaceholder\n\n[Chorus\uff12]\nplaceholder"
+        run = cli("-", "--json", "--structure-only", "--strict", stdin=text.encode("utf-8"))
+        self.assertEqual(run.returncode, 0)
+        sections = json.loads(run.stdout)["sections"]
+        self.assertEqual([section["role"] for section in sections], ["verse", "chorus"])
+        self.assertEqual([section["name"] for section in sections], ["Verse \uff11", "Chorus\uff12"])
+
     def test_empty_and_repeated_sections(self):
         for text in ("[Chorus]", "[Hook]\n \t", "[Chorus]\n\n[Verse]\nBlue glass"):
             with self.subTest(text=text):
