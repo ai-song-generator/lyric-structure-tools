@@ -315,7 +315,8 @@ def rhyme_scheme(section: Section, cmudict: Dictionary, redact: bool) -> dict:
 
 
 def _east_asian(char: str) -> bool:
-    return unicodedata.name(char, "").startswith(("CJK ", "KATAKANA ", "HIRAGANA ", "HANGUL "))
+    # U+30FC is named KATAKANA-HIRAGANA PROLONGED SOUND MARK.
+    return char == "ー" or unicodedata.name(char, "").startswith(("CJK ", "KATAKANA ", "HIRAGANA ", "HANGUL "))
 
 
 def refrain_key(line: LyricLine) -> str:
