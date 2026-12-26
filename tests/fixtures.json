@@ -1018,6 +1018,29 @@
         "findings": [{"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}],
         "roles": ["other", "other"]
       }
+    },
+    {
+      "id": "full-width-numbered-sections",
+      "input": "[Verse １]\nA\n\n[Chorus２]\nB\n\n[主歌１]\nC\n\n[副歌２]\nB\n\n[サビ ２]\nB\n\n[후렴１]\nB\n\n[Refrão １２]\nB",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 7,
+        "findings": [],
+        "roles": ["verse", "chorus", "verse", "chorus", "chorus", "chorus", "chorus"],
+        "section_names": ["Verse １", "Chorus２", "主歌１", "副歌２", "サビ ２", "후렴１", "Refrão １２"]
+      }
+    },
+    {
+      "id": "full-width-numbered-labels-keep-other-role",
+      "input": "[Pre-Chorus２]\nA\n\n[副歌２段]\nB",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 2,
+        "findings": [{"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}],
+        "roles": ["other", "other"]
+      }
     }
   ]
 }

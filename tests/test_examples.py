@@ -41,6 +41,7 @@ def check_draft(case):
     observed = dict(report, strict_exit=run.returncode)
     for key, field in (
         ("roles", "role"),
+        ("section_names", "name"),
         ("syllables", "syllables"),
         ("medians", "median_syllables"),
         ("line_numbers", "line_numbers"),
