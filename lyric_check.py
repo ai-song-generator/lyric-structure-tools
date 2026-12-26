@@ -132,6 +132,8 @@ def parse_cmudict(rows: Iterable[str]) -> Dictionary:
     """Read standard CMUdict entries. Skip punctuation and nonword headwords."""
     result: Dictionary = {}
     for number, raw in enumerate(rows, 1):
+        if number == 1 and raw.startswith("\ufeff"):
+            raw = raw[1:]
         row = raw.partition("#")[0].strip()
         if not row or row.startswith(";;;"):
             continue
