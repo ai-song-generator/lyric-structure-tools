@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Keep matching chorus lines in order when a repeated phrase is cut or added. Pair remaining exact matches as moves before comparing rewrites. See [the rules](RULES.md) for the bounded fallback on very dense repetitions.
+- Expand the portable suite to 92 cases. Test ambiguous repeats, redaction and long inputs. The report schema and existing command options remain compatible.
+- Support alternate hosted macOS images for manual retries. Automatic branch checks still run independently.
+
 ## 0.3.0
 
 - Trace moved, repeated, removed, changed and added chorus lines. Read the [example report](docs/lanterns.md) in Markdown.

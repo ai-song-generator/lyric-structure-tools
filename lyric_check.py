@@ -14,8 +14,8 @@ from pathlib import Path
 from statistics import median
 from typing import Dict, Iterable, List, Optional, Tuple, Union
 
-VERSION = "0.3.0"
-RULES_VERSION = "0.3.0"
+VERSION = "0.4.0"
+RULES_VERSION = "0.4.0"
 SECTION_RE = re.compile(r"\[([^\[\]]*)\]")
 CHORUS_NAMES = {
     "chorus",
@@ -334,36 +334,86 @@ def refrain_key(line: LyricLine) -> str:
     return "".join(chars)
 
 
-def _anchors(matches: Dict[int, int]) -> List[Tuple[int, int]]:
-    """Longest order-preserving chain of (current, previous) exact matches.
+# Keep the extra work for highly repetitive choruses bounded.
+_CHORUS_PAIR_BUDGET = 100_000
 
-    Inserting a line does not move every subsequent line. A tie keeps the
-    smaller previous index. Each exact match has a unique previous index.
-    """
+
+def _ordered_chain(candidates: Iterable[Tuple[int, int]]) -> List[Tuple[int, int]]:
+    """Longest strictly increasing chain of (current, previous) pairs."""
     tails: List[int] = []
     last: List[int] = []
-    parents: Dict[int, int] = {}
-    for current, previous in matches.items():
+    nodes: List[Tuple[int, int, int]] = []
+    for current, previous in candidates:
         slot = bisect_left(tails, previous)
-        if slot:
-            parents[current] = last[slot - 1]
+        if slot < len(tails) and tails[slot] == previous:
+            continue  # Prefer the first current line for an identical tail.
+        parent = last[slot - 1] if slot else -1
+        nodes.append((current, previous, parent))
         if slot == len(tails):
             tails.append(previous)
-            last.append(current)
+            last.append(len(nodes) - 1)
         else:
             tails[slot] = previous
-            last[slot] = current
-    result = []
-    if last:
-        current = last[-1]
-        while current >= 0:
-            result.append((current, matches[current]))
-            current = parents.get(current, -1)
-    return result[::-1]
+            last[slot] = len(nodes) - 1
+    chain = []
+    index = last[-1] if last else -1
+    while index != -1:
+        current, previous, index = nodes[index]
+        chain.append((current, previous))
+    return chain[::-1]
 
 
-def line_changes(previous: Section, current: Section, matches: Dict[int, int]) -> list:
+def _candidate_pairs(before: List[str], after: List[str]) -> Iterable[Tuple[int, int]]:
+    """Yield equal-line pairs, narrowing the search for dense repetitions."""
+    positions = defaultdict(list)
+    for i, key in enumerate(before):
+        positions[key].append(i)
+
+    # In a dense comparison keep candidates near the same occurrence number.
+    # A radius of at least one allows the first copy to be deleted or added.
+    total = sum(len(positions.get(key, ())) for key in after)
+    radius = max(1, _CHORUS_PAIR_BUDGET // (2 * len(after))) if total > _CHORUS_PAIR_BUDGET else None
+    seen = defaultdict(int)
+    for j, key in enumerate(after):
+        indices = positions.get(key, ())
+        if radius is not None:
+            rank = seen[key]
+            seen[key] += 1
+            indices = indices[max(0, rank - radius) : rank + radius + 1]
+        # Hunt–Szymanski LCS. Descending previous indices prevent choosing
+        # two different copies for the same current line.
+        for i in reversed(indices):
+            yield j, i
+
+
+def _anchors(before: List[str], after: List[str]) -> List[Tuple[int, int]]:
+    """Match in-order lines before assigning any moves."""
+    # A plain insertion or deletion needs only a linear scan, even if every
+    # line is identical. Match the shorter chorus inside the longer one.
+    scan_previous = len(after) <= len(before)
+    shorter, longer = (after, before) if scan_previous else (before, after)
+    chain = []
+    for index, key in enumerate(longer):
+        slot = len(chain)
+        if slot == len(shorter):
+            break
+        if key == shorter[slot]:
+            chain.append((slot, index) if scan_previous else (index, slot))
+    if len(chain) == len(shorter):
+        return chain
+
+    return _ordered_chain(_candidate_pairs(before, after))
+
+
+def line_changes(
+    previous: Section,
+    current: Section,
+    matches: Dict[int, int],
+    anchors: Optional[List[Tuple[int, int]]] = None,
+) -> list:
     """Pair replacements only within gaps between stable lines."""
+    if anchors is None:
+        anchors = _ordered_chain(sorted(matches.items()))
     before, after = previous.lyrics, current.lyrics
     used = set(matches.values())
     changes = []
@@ -378,7 +428,7 @@ def line_changes(previous: Section, current: Section, matches: Dict[int, int]) -
         )
 
     start_current = start_previous = 0
-    for right, left in _anchors(matches) + [(len(after), len(before))]:
+    for right, left in anchors + [(len(after), len(before))]:
         available = (i for i in range(start_previous, left) if i not in used)
         for j in range(start_current, right):
             if j in matches:
@@ -397,13 +447,18 @@ def line_changes(previous: Section, current: Section, matches: Dict[int, int]) -
 def compare_choruses(previous: Section, current: Section) -> dict:
     before = [refrain_key(line) for line in previous.lyrics]
     after = [refrain_key(line) for line in current.lyrics]
+    anchors = _anchors(before, after)
+    matches = dict(anchors)
+    stable = set(matches.values())
     positions = defaultdict(deque)
     for i, key in enumerate(before):
-        positions[key].append(i)
-    matches = {}
+        if i not in stable:
+            positions[key].append(i)
     new_lines = []
     for j, key in enumerate(after):
-        if positions[key]:
+        if j in matches:
+            continue
+        if positions.get(key):
             matches[j] = positions[key].popleft()
         else:
             new_lines.append(current.lyrics[j].number)
@@ -425,7 +480,7 @@ def compare_choruses(previous: Section, current: Section) -> dict:
         "match": match,
         "shared_lines": shared,
         "new_lines": new_lines,
-        "changes": line_changes(previous, current, matches),
+        "changes": line_changes(previous, current, matches, anchors),
     }
 
 

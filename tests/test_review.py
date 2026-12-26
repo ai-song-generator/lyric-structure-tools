@@ -76,9 +76,47 @@ class RefrainTests(unittest.TestCase):
             ],
         )
 
+    def test_repeated_line_at_the_start(self):
+        for earlier, later, expected in [
+            (
+                ["Stay!", "Daylight at the gate", "Stay"],
+                ["Daylight at the gate", "STAY"],
+                [("removed", 2, None), ("unchanged", 3, 7), ("unchanged", 4, 8)],
+            ),
+            (
+                ["Daylight at the gate", "Stay"],
+                ["Stay", "Daylight at the gate", "STAY"],
+                [("added", None, 6), ("unchanged", 2, 7), ("unchanged", 3, 8)],
+            ),
+        ]:
+            text = "\n".join(["[Chorus]", *earlier, "", "[Final Chorus]", *later])
+            (pair,) = analyze_lyrics(text, redact=True)["chorus_comparisons"]
+            actual = [(c["kind"], c["previous_line"], c["current_line"]) for c in pair["changes"]]
+            self.assertEqual(actual, expected)
+            self.assertNotIn("daylight", json.dumps(pair).lower())
+
+    def test_long_repetitions(self):
+        # Over a million possible equal pairs. Pure deletions stay exact.
+        block = ["Stay", "Wait"] * 800
+        earlier = ["Stay", *block]
+        for later, counts in [
+            (block, {"removed": 1, "unchanged": len(block)}),
+            ([*block, "Stay"], {"moved": 1, "unchanged": len(block)}),
+        ]:
+            text = "\n".join(["[Chorus]", *earlier, "", "[Chorus]", *later])
+            (pair,) = analyze_lyrics(text, structure_only=True)["chorus_comparisons"]
+            self.assertEqual(Counter(c["kind"] for c in pair["changes"]), counts)
+            self.assertEqual(pair["shared_lines"], len(later))
+
     def test_no_double_counting_across_insertions_deletions_and_duplicates(self):
         # All 900 pairs of one-to-four-line refrains using two different words.
         refrains = [rows for n in range(1, 5) for rows in itertools.product(("Red", "Blue"), repeat=n)]
+        # An independent oracle. Enumerate every possible ordered subset
+        # of each short refrain, including the empty sequence.
+        subsets = {
+            rows: {seq for n in range(len(rows) + 1) for seq in itertools.combinations(rows, n)}
+            for rows in refrains
+        }
         for before, after in itertools.product(refrains, repeat=2):
             draft = "\n".join(["[Hook]", *before, "", "[Chorus]", *after])
             result = analyze_lyrics(draft, structure_only=True, redact=True)
@@ -91,6 +129,12 @@ class RefrainTests(unittest.TestCase):
             self.assertEqual(pair["shared_lines"], shared, draft)
             exact = [c for c in changes if c["kind"] in {"unchanged", "moved"}]
             self.assertEqual(len(exact), shared, draft)
+            stable = [c for c in exact if c["kind"] == "unchanged"]
+            optimum = max(map(len, subsets[before] & subsets[after]))
+            self.assertEqual(len(stable), optimum, draft)
+            for key in ("previous_line", "current_line"):
+                ordered = [c[key] for c in stable]
+                self.assertEqual(ordered, sorted(ordered), draft)
             self.assertEqual(
                 [c["current_line"] for c in changes if c["kind"] in {"added", "modified"}],
                 pair["new_lines"],

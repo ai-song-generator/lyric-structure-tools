@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "rules_version": "0.3.0",
+  "rules_version": "0.4.0",
   "cases": [
     {
       "id": "verse-hook",
@@ -962,6 +962,28 @@
         "total_lyric_lines": 14,
         "findings": [],
         "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 7, "current_section": 14, "previous_lines": 5, "current_lines": 5, "match": "variation", "shared_lines": 3, "new_lines": [18, 19], "changes": [{"kind": "moved", "previous_line": 9, "current_line": 15}, {"kind": "unchanged", "previous_line": 8, "current_line": 16}, {"kind": "removed", "previous_line": 10, "current_line": null}, {"kind": "unchanged", "previous_line": 11, "current_line": 17}, {"kind": "modified", "previous_line": 12, "current_line": 18}, {"kind": "added", "previous_line": null, "current_line": 19}]}]
+      }
+    },
+    {
+      "id": "drop-leading-duplicate",
+      "input": "[Chorus]\nOne\nTwo\nOne\n\n[Final Chorus]\nTwo\nOne",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 5,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 6, "previous_lines": 3, "current_lines": 2, "match": "variation", "shared_lines": 2, "new_lines": [], "changes": [{"kind": "removed", "previous_line": 2, "current_line": null}, {"kind": "unchanged", "previous_line": 3, "current_line": 7}, {"kind": "unchanged", "previous_line": 4, "current_line": 8}]}]
+      }
+    },
+    {
+      "id": "add-leading-duplicate",
+      "input": "[Chorus]\nTwo\nOne\n\n[Final Chorus]\nOne\nTwo\nOne",
+      "options": {"structure_only": true, "redact": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 5,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 5, "previous_lines": 2, "current_lines": 3, "match": "variation", "shared_lines": 2, "new_lines": [6], "changes": [{"kind": "added", "previous_line": null, "current_line": 6}, {"kind": "unchanged", "previous_line": 2, "current_line": 7}, {"kind": "unchanged", "previous_line": 3, "current_line": 8}]}]
       }
     }
   ]
