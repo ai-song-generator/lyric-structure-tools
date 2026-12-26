@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- Report malformed square brackets by source line. A broken label or two labels on one line can no longer fill an empty chorus.
+- Recognize additional verse and chorus labels such as `[主歌]` and `[副歌]`. Allow empty dedicated instrumental sections inside a lyric draft.
+- Show English estimates by line and keep the extra syllable in common endings like “waited”, “needed” and “wanted”.
+- Flag local rhythm changes and compare successive verses and choruses. These suggestions leave strict status unchanged.
+- Keep the CLI flags and original JSON fields. Add rule IDs, a rules version and structured comparison data. Redaction covers both report formats.
+- Add a [walkthrough](README.md#which-line-should-i-try-singing-twice), a [rules guide](RULES.md) and 78 portable test cases, including the original 20 examples.
+
 ## 0.1.0
 
 First tagged release of the offline Python lyric checker.
