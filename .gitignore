@@ -2,3 +2,10 @@ __pycache__/
 *.py[cod]
 .venv/
 .DS_Store
+*.egg-info/
+build/
+dist/
+.coverage*
+.ruff_cache/
+
+cmudict.dict

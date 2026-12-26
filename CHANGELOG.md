@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Trace moved, repeated, removed, changed and added chorus lines. Read the [example report](docs/lanterns.md) in Markdown.
+- Look up English syllables and stressed end rhymes in an optional local dictionary. Unknown or ambiguous endings get a question mark. The [pinned comparison](BENCHMARKS.md) measures the standalone estimator.
+- Handle mixed scripts and malformed labels more consistently, including in redacted reports. Expand the portable suite to 90 cases.
+- Add [a Python API guide, pre-commit hook and Actions example](docs/integrations.md), a JSON report schema and guides in Chinese, Japanese and Spanish.
+
 ## 0.2.0
 
 - Report malformed square brackets by source line. A broken label or two labels on one line can no longer fill an empty chorus.

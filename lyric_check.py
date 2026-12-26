@@ -2,65 +2,214 @@
 """Check lyric structure and estimate English syllables offline."""
 
 import argparse
+import html
 import json
 import re
 import sys
 import unicodedata
-from collections import Counter
+from bisect import bisect_left
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from statistics import median
-from typing import List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple, Union
 
-VERSION = "0.2.0"
-RULES_VERSION = "0.2.0"
+VERSION = "0.3.0"
+RULES_VERSION = "0.3.0"
 SECTION_RE = re.compile(r"\[([^\[\]]*)\]")
 CHORUS_NAMES = {
-    "chorus", "hook", "final chorus", "final hook", "refrain",
-    "coro", "estribillo", "副歌", "サビ", "후렴", "후렴구",
+    "chorus",
+    "hook",
+    "final chorus",
+    "final hook",
+    "refrain",
+    "coro",
+    "estribillo",
+    "副歌",
+    "サビ",
+    "후렴",
+    "후렴구",
 }
 VERSE_NAMES = {"verse", "estrofa", "couplet", "主歌", "ヴァース", "벌스"}
 INSTRUMENTAL_NAMES = {
-    "instrumental", "instrumental intro", "instrumental break", "instrumental interlude",
-    "instrumental outro", "guitar solo", "bass solo", "drum solo", "piano solo",
-    "sax solo", "saxophone solo", "间奏", "間奏", "吉他独奏", "吉他獨奏",
+    "instrumental",
+    "instrumental intro",
+    "instrumental break",
+    "instrumental interlude",
+    "instrumental outro",
+    "guitar solo",
+    "bass solo",
+    "drum solo",
+    "piano solo",
+    "sax solo",
+    "saxophone solo",
+    "间奏",
+    "間奏",
+    "吉他独奏",
+    "吉他獨奏",
 }
 WORD_RE = re.compile(r"[a-zA-Z]+(?:['’][a-zA-Z]+)*")
 
 
+# One reading for a short list of common exceptions. A local dictionary
+# can override this approximation when the reader needs more detail.
+_WORD_COUNTS = {
+    "anyone": 3,
+    "area": 3,
+    "business": 2,
+    "choir": 2,
+    "every": 2,
+    "idea": 3,
+    "maybe": 2,
+    "reality": 4,
+    "rhythm": 2,
+    "rhythms": 2,
+    "someone": 2,
+    "prayer": 1,
+    "guard": 1,
+    "guards": 1,
+}
+
+
 def estimate_word_syllables(word: str) -> int:
-    """Approximate spoken English using vowel groups and common silent endings."""
-    cleaned = re.sub(r"[^a-z]", "", word.lower())
-    if not cleaned:
+    """Estimate one English word from vowel nuclei, suffixes and hiatus."""
+    word = re.sub(r"[^a-z]", "", word.lower())
+    if not word:
         return 0
-    if len(cleaned) <= 3:
-        return 1
-    # The extra vowel is usually audible in waited/needed, silent in walked/played.
-    if cleaned.endswith("ed") and not cleaned.endswith(("ted", "ded")):
-        cleaned = cleaned[:-2]
-    elif cleaned.endswith("es") and not cleaned.endswith(("ses", "xes", "zes", "ches", "shes", "les")):
-        cleaned = cleaned[:-2]
-    elif cleaned.endswith("e") and not re.search(r"[^aeiouy]le$", cleaned):
-        cleaned = cleaned[:-1]
-    cleaned = re.sub(r"^y", "", cleaned)
-    return max(1, len(re.findall(r"[aeiouy]{1,2}", cleaned)))
+    if word in _WORD_COUNTS:
+        return _WORD_COUNTS[word]
+
+    # Mark consonantal letters before counting vowel groups.
+    stem = re.sub(r"^y(?=[aeiou])", "", word)
+    stem = re.sub(r"qu(?=[aeiou])", "q", stem)
+    stem = re.sub(r"gue(?=s?$)", "g", stem)
+    stem = re.sub(r"(?<=[^aeiouy])e(?=ly$|ness|less|ful|ments?$)", "", stem)
+    if stem.endswith("ed") and not stem.endswith(("ted", "ded")):
+        stem = stem[:-1] if re.search(r"[^aeiouyl]led$", stem) else stem[:-2]
+    elif stem.endswith("es") and not re.search(r"(?:[csxzg]|[cs]h|[^aeiouyl]l)es$", stem):
+        stem = stem[:-2]
+    elif stem.endswith("e") and not re.search(r"[^aeiouyl]le$", stem):
+        stem = stem[:-1]
+
+    # Diphthongs usually form one nucleus. Count common vowel breaks
+    # separately, except the compressed vowels in e.g. 'station'.
+    stem = re.sub(r"(?<=[aeiou])y(?=[aeiou])", "-", stem)
+    stem = re.sub(r"^re(?=act|en[tf]|in[tsv]|aliz|app|org|est|open)", "re-", stem)
+    stem = re.sub(r"(?<![qg])u(?=ers?$)", "u-", stem)
+    stem = re.sub(r"([aeouy])(?=ing$)", r"\1-", stem)
+    stem = re.sub(r"(?<![csxt])i(?=[auo])", "i-", stem)
+    stem = re.sub(r"(?<=[^aeiouy])i(?=ers?$|est$|et$|en[ct])", "i-", stem)
+    stem = re.sub(r"o(?=e[mt]|e$|ism)", "o-", stem)
+    stem = re.sub(r"e(?=o(?![pu])|a[tb](?:e|i|or|le))", "e-", stem)
+    stem = re.sub(r"u(?=[ao]|e[nl])", "u-", stem)
+    # A syllabic consonant can survive a silent ending in e.g. "prism".
+    count = len(re.findall(r"[aeiouy]+", stem))
+    if re.search(r"isms?$", stem):
+        count += 1
+    if re.match(r"mc[^aeiouy]", word):
+        count += 1
+    return max(1, count)
 
 
-def english_counts(line: str) -> Optional[Tuple[int, int]]:
+VOWELS = frozenset("AA AE AH AO AW AY EH ER EY IH IY OW OY UH UW".split())
+CONSONANTS = frozenset("B CH D DH F G HH JH K L M N NG P R S SH T TH V W Y Z ZH".split())
+
+
+@dataclass(frozen=True)
+class Pronunciation:
+    """Information shared by every listed pronunciation of a word."""
+
+    syllables: Optional[int]
+    ending: Optional[str]
+    ambiguous_ending: bool = False
+
+
+Dictionary = Dict[str, Pronunciation]
+
+
+def parse_cmudict(rows: Iterable[str]) -> Dictionary:
+    """Read standard CMUdict entries. Skip punctuation and nonword headwords."""
+    result: Dictionary = {}
+    for number, raw in enumerate(rows, 1):
+        row = raw.partition("#")[0].strip()
+        if not row or row.startswith(";;;"):
+            continue
+        key, *phones = row.split()
+        word = re.sub(r"\([0-9]+\)$", "", key).lower().replace("’", "'")
+        if not WORD_RE.fullmatch(word):
+            continue
+        stressed = None
+        count = 0
+        if not phones:
+            raise ValueError(f"Missing pronunciation on dictionary line {number}")
+        for i, phone in enumerate(phones):
+            if phone in CONSONANTS:
+                continue
+            if phone[:-1] not in VOWELS or phone[-1] not in "012":
+                raise ValueError(f"Invalid phone on dictionary line {number}")
+            count += 1
+            if phone[-1] != "0":
+                stressed = i
+        if not count:  # Interjections such as "shh" lack syllabic phones.
+            continue
+        ending = None
+        if stressed is not None:
+            # Treat secondary and primary stress as stressed. Keep the vowel
+            # identity and every phone after it, including weak syllables.
+            ending = " ".join(phone.rstrip("012") for phone in phones[stressed:])
+        prior = result.get(word)
+        if prior is None:
+            result[word] = Pronunciation(count, ending)
+        else:
+            ambiguous = prior.ambiguous_ending or prior.ending != ending
+            result[word] = Pronunciation(
+                count if prior.syllables == count else None,
+                None if ambiguous else ending,
+                ambiguous,
+            )
+    if not result:
+        raise ValueError("No usable pronunciations in dictionary")
+    return result
+
+
+def load_cmudict(path: Union[Path, str]) -> Dictionary:
+    """Load a local UTF-8 pronunciation dictionary once for any number of drafts."""
+    with Path(path).open(encoding="utf-8-sig") as rows:
+        return parse_cmudict(rows)
+
+
+def english_words(line: str) -> List[str]:
     """Count the entire line or skip it. Never count just the ASCII fragments."""
     for char in line:
         if char.isnumeric():
-            return None
+            return []
         if not char.isascii() and (char.isalpha() or unicodedata.category(char).startswith("M")):
-            return None
-    words = WORD_RE.findall(line)
+            return []
+    return WORD_RE.findall(line.lower().replace("’", "'"))
+
+
+def count_syllables(words: List[str], cmudict: Optional[Dictionary]) -> Tuple[int, int]:
+    """Return the count and the number of words resolved by the dictionary."""
+    total = resolved = 0
+    for word in words:
+        entry = cmudict.get(word) if cmudict else None
+        if entry and entry.syllables is not None:
+            total += entry.syllables
+            resolved += 1
+        else:
+            total += estimate_word_syllables(word)
+    return total, resolved
+
+
+def english_counts(line: str, cmudict: Optional[Dictionary] = None) -> Optional[Tuple[int, int]]:
+    words = english_words(line)
     if not words:
         return None
-    return len(words), sum(estimate_word_syllables(word) for word in words)
+    return len(words), count_syllables(words, cmudict)[0]
 
 
-def estimate_line_syllables(line: str) -> Optional[int]:
-    counts = english_counts(line)
+def estimate_line_syllables(line: str, cmudict: Optional[Dictionary] = None) -> Optional[int]:
+    counts = english_counts(line, cmudict)
     return counts[1] if counts else None
 
 
@@ -97,11 +246,13 @@ def compare_verses(previous: Section, current: Section) -> dict:
     pairs = []
     for left, right in zip(previous.lyrics, current.lyrics):
         if left.syllables is not None and right.syllables is not None:
-            pairs.append({
-                "previous_line": left.number,
-                "current_line": right.number,
-                "syllable_delta": right.syllables - left.syllables,
-            })
+            pairs.append(
+                {
+                    "previous_line": left.number,
+                    "current_line": right.number,
+                    "syllable_delta": right.syllables - left.syllables,
+                }
+            )
     return {
         "rule_id": "verse.balance",
         "previous_section": previous.number,
@@ -112,24 +263,151 @@ def compare_verses(previous: Section, current: Section) -> dict:
     }
 
 
+def rhyme_label(index: int) -> str:
+    label = ""
+    while index >= 0:
+        index, letter = divmod(index, 26)
+        label = chr(65 + letter) + label
+        index -= 1
+    return label
+
+
+def rhyme_scheme(section: Section, cmudict: Dictionary, redact: bool) -> dict:
+    """Classify exact stressed endings within one section, never guessing by spelling."""
+    groups: Dict[str, str] = {}
+    first_seen: Dict[str, int] = {}
+    rows = []
+    for line in section.lyrics:
+        words = english_words(line.text)
+        word = words[-1] if words else None
+        entry = cmudict.get(word) if word else None
+        label = "?"
+        if not word:
+            status = "unsupported"
+        elif entry is None:
+            status = "unknown"
+        elif entry.ambiguous_ending:
+            status = "ambiguous"
+        elif entry.ending is None:
+            status = "unstressed"
+        else:
+            status = "resolved"
+            label = groups.setdefault(entry.ending, rhyme_label(len(groups)))
+        row = {"line_number": line.number, "group": label, "status": status}
+        if word:
+            if not redact:
+                row["word"] = word
+            if word in first_seen:
+                row["repeat_of"] = first_seen[word]
+            else:
+                first_seen[word] = line.number
+        rows.append(row)
+    # Compact ABAB notation until a section needs two-letter labels.
+    separator = " " if len(groups) > 26 else ""
+    return {
+        "section_line": section.number,
+        "scheme": separator.join(row["group"] for row in rows),
+        "lines": rows,
+    }
+
+
+def _east_asian(char: str) -> bool:
+    return unicodedata.name(char, "").startswith(("CJK ", "KATAKANA ", "HIRAGANA ", "HANGUL "))
+
+
 def refrain_key(line: LyricLine) -> str:
-    # Keep word boundaries, but fold punctuation and straight/curly apostrophes.
-    text = unicodedata.normalize("NFC", line.text).casefold()
-    text = text.replace("’", "").replace("'", "")
-    return " ".join(re.findall(r"[^\W_]+", text))
+    """Keep marks attached to their base character across scripts."""
+    text = unicodedata.normalize("NFC", line.text.casefold())
+    chars: List[str] = []
+    separator = space = False
+    for char in text:
+        if char in "'’":
+            continue
+        if char.isalnum() or unicodedata.category(char).startswith("M"):
+            if chars and separator and (space or not (_east_asian(chars[-1]) and _east_asian(char))):
+                chars.append(" ")
+            chars.append(char)
+            separator = space = False
+        else:
+            separator = True
+            space = space or char.isspace()
+    return "".join(chars)
+
+
+def _anchors(matches: Dict[int, int]) -> List[Tuple[int, int]]:
+    """Longest order-preserving chain of (current, previous) exact matches.
+
+    Inserting a line does not move every subsequent line. A tie keeps the
+    smaller previous index. Each exact match has a unique previous index.
+    """
+    tails: List[int] = []
+    last: List[int] = []
+    parents: Dict[int, int] = {}
+    for current, previous in matches.items():
+        slot = bisect_left(tails, previous)
+        if slot:
+            parents[current] = last[slot - 1]
+        if slot == len(tails):
+            tails.append(previous)
+            last.append(current)
+        else:
+            tails[slot] = previous
+            last[slot] = current
+    result = []
+    if last:
+        current = last[-1]
+        while current >= 0:
+            result.append((current, matches[current]))
+            current = parents.get(current, -1)
+    return result[::-1]
+
+
+def line_changes(previous: Section, current: Section, matches: Dict[int, int]) -> list:
+    """Pair replacements only within gaps between stable lines."""
+    before, after = previous.lyrics, current.lyrics
+    used = set(matches.values())
+    changes = []
+
+    def record(kind, left, right):
+        changes.append(
+            {
+                "kind": kind,
+                "previous_line": before[left].number if left is not None else None,
+                "current_line": after[right].number if right is not None else None,
+            }
+        )
+
+    start_current = start_previous = 0
+    for right, left in _anchors(matches) + [(len(after), len(before))]:
+        available = (i for i in range(start_previous, left) if i not in used)
+        for j in range(start_current, right):
+            if j in matches:
+                record("moved", matches[j], j)
+            else:
+                old = next(available, None)
+                record("modified" if old is not None else "added", old, j)
+        for i in available:
+            record("removed", i, None)
+        if right < len(after):
+            record("unchanged", left, right)
+        start_current, start_previous = right + 1, left + 1
+    return changes
 
 
 def compare_choruses(previous: Section, current: Section) -> dict:
     before = [refrain_key(line) for line in previous.lyrics]
     after = [refrain_key(line) for line in current.lyrics]
-    remaining = Counter(before)
+    positions = defaultdict(deque)
+    for i, key in enumerate(before):
+        positions[key].append(i)
+    matches = {}
     new_lines = []
-    for line, key in zip(current.lyrics, after):
-        if remaining[key]:
-            remaining[key] -= 1
+    for j, key in enumerate(after):
+        if positions[key]:
+            matches[j] = positions[key].popleft()
         else:
-            new_lines.append(line.number)
-    shared = len(after) - len(new_lines)
+            new_lines.append(current.lyrics[j].number)
+    shared = len(matches)
     if before == after:
         match = "repeat"
     elif shared == len(before) == len(after):
@@ -147,6 +425,7 @@ def compare_choruses(previous: Section, current: Section) -> dict:
         "match": match,
         "shared_lines": shared,
         "new_lines": new_lines,
+        "changes": line_changes(previous, current, matches),
     }
 
 
@@ -157,14 +436,24 @@ def analyze_lyrics(
     require_chorus: bool = True,
     structure_only: bool = False,
     redact: bool = False,
+    cmudict: Optional[Dictionary] = None,
+    rhyme: bool = False,
 ) -> dict:
     """Analyze a draft in memory. All source locations are one-based line numbers."""
+    if rhyme and not cmudict:
+        raise ValueError("Rhyme analysis requires a pronunciation dictionary")
+    if structure_only and cmudict is not None:
+        raise ValueError("Structure-only mode does not use pronunciations")
+    if max_syllables < 1:
+        raise ValueError("The syllable limit must be positive")
     lines = text.lstrip("\ufeff").splitlines()
     sections: List[Section] = []
     warnings = []
     findings = []
     long_lines = []
     unestimated = []
+    boundary = False
+    resolved = fallback = 0
 
     def warn(rule_id, message, number=None):
         warnings.append(f"Line {number}: {message}" if number else message)
@@ -176,10 +465,14 @@ def analyze_lyrics(
             continue
         header = SECTION_RE.fullmatch(line)
         if not header and ("[" in line or "]" in line):
+            # Do not silently attribute text after a broken heading to
+            # the previous section. Start an unnamed section if text follows.
+            boundary = True
             warn("label.malformed", "Put one [Section] on its own line, then lyrics below it.", number)
             continue
 
-        if header or not sections:
+        if header or not sections or boundary:
+            boundary = False
             if header:
                 name = header.group(1).strip()
                 if not name:
@@ -189,12 +482,16 @@ def analyze_lyrics(
                     warn("label.spacing", "Add a blank line before this section.", number)
             else:
                 name = "Unlabeled"
-                warn("label.missing", "Lyrics appear before the first section label.", number)
+                warn("label.missing", "Lyrics need a valid section label.", number)
 
-            sections.append(Section(
-                f"Section {len(sections) + 1}" if redact else name,
-                number, section_role(name), None if structure_only else 0,
-            ))
+            sections.append(
+                Section(
+                    f"Section {len(sections) + 1}" if redact else name,
+                    number,
+                    section_role(name),
+                    None if structure_only else 0,
+                )
+            )
             if header:
                 continue
 
@@ -205,22 +502,29 @@ def analyze_lyrics(
         section = sections[-1]
         syllables = None
         if not structure_only:
-            counts = english_counts(line)
-            if counts is None:
+            words = english_words(line)
+            if not words:
                 section.words = None
                 unestimated.append(number)
-                warn("english.unavailable", "English estimates unavailable for this text. "
-                     "Use --structure-only to skip estimates.", number)
+                warn(
+                    "english.unavailable",
+                    "English estimates unavailable for this text. Use --structure-only to skip estimates.",
+                    number,
+                )
             else:
-                words, syllables = counts
+                syllables, hits = count_syllables(words, cmudict)
+                resolved += hits
+                fallback += len(words) - hits
                 if section.words is not None:
-                    section.words += words
+                    section.words += len(words)
                 if syllables > max_syllables:
                     item = {"line_number": number, "section": section.name, "syllables": syllables}
                     if not redact:
                         item["text"] = line
                     long_lines.append(item)
-                    findings.append({"rule_id": "english.limit", "line_number": number, "severity": "warning"})
+                    findings.append(
+                        {"rule_id": "english.limit", "line_number": number, "severity": "warning"}
+                    )
         section.lyrics.append(LyricLine(number, line, syllables))
 
     if not sections:
@@ -236,16 +540,18 @@ def analyze_lyrics(
     for section in sections:
         estimates = [row.syllables for row in section.lyrics if row.syllables is not None]
         middle = median(estimates) if estimates else None
-        summaries.append({
-            "name": section.name,
-            "line_number": section.number,
-            "lines": len(section.lyrics),
-            "words": section.words,
-            "role": section.role,
-            "syllables": [row.syllables for row in section.lyrics],
-            "line_numbers": [row.number for row in section.lyrics],
-            "median_syllables": middle,
-        })
+        summaries.append(
+            {
+                "name": section.name,
+                "line_number": section.number,
+                "lines": len(section.lyrics),
+                "words": section.words,
+                "role": section.role,
+                "syllables": [row.syllables for row in section.lyrics],
+                "line_numbers": [row.number for row in section.lyrics],
+                "median_syllables": middle,
+            }
+        )
         if not section.lyrics:
             if section.role != "instrumental":
                 warn("section.empty", "Empty section. Add lyrics or remove the label.", section.number)
@@ -265,18 +571,33 @@ def analyze_lyrics(
                     continue
                 delta = row.syllables - middle
                 if abs(delta) >= max(3, middle / 2):
-                    outliers.append({
-                        "line_number": row.number, "syllables": row.syllables,
-                        "median_syllables": middle, "syllable_delta": delta,
-                    })
-                    findings.append({"rule_id": "rhythm.outlier", "line_number": row.number, "severity": "advice"})
+                    outliers.append(
+                        {
+                            "line_number": row.number,
+                            "syllables": row.syllables,
+                            "median_syllables": middle,
+                            "syllable_delta": delta,
+                        }
+                    )
+                    findings.append(
+                        {"rule_id": "rhythm.outlier", "line_number": row.number, "severity": "advice"}
+                    )
 
     if require_chorus and last_chorus is None:
-        warn("chorus.missing", "Missing a non-empty [Chorus] or [Hook]. Use --no-chorus to allow this form.")
+        warn(
+            "chorus.missing", "Missing a non-empty [Chorus] or [Hook]. Use --no-chorus to allow this form."
+        )
 
+    mode = "off" if structure_only else "english_heuristic"
+    if cmudict is not None:
+        mode = "english_cmudict"
     return {
         "rules_version": RULES_VERSION,
-        "estimate_mode": "off" if structure_only else "english_heuristic",
+        "estimate_mode": mode,
+        "dictionary_coverage": {"resolved": resolved, "fallback": fallback}
+        if cmudict is not None
+        else None,
+        "rhyme_schemes": [rhyme_scheme(s, cmudict, redact) for s in sections if s.lyrics] if rhyme else [],
         "total_sections": len(sections),
         "total_lyric_lines": sum(len(s.lyrics) for s in sections),
         "total_words": None if (structure_only or unestimated) else sum(s.words for s in sections),
@@ -292,36 +613,71 @@ def analyze_lyrics(
     }
 
 
-def format_report(result: dict) -> str:
+def _markdown_text(value: str) -> str:
+    """Render draft strings literally inside a Markdown list or table."""
+    return re.sub(r"([\\`*_{}\[\]()~|])", r"\\\1", html.escape(value))
+
+
+def format_report(result: dict, *, markdown: bool = False) -> str:
     def display(count):
         return count if count is not None else "n/a"
 
     def quantity(count, unit):
         return f"{display(count)} {unit}" + ("" if count == 1 else "s")
 
-    out = [
+    def heading(title):
+        out.extend(["", f"## {title}" if markdown else f"{title}:"])
+
+    def literal(value):
+        return _markdown_text(value) if markdown else value
+
+    out = ["# Lyric review", ""] if markdown else []
+    out.append(
         f"Sections: {result['total_sections']} | Lyric lines: {result['total_lyric_lines']} "
-        f"| Words: {display(result['total_words'])}",
-        "",
-        "Section breakdown (English estimates):" if result["estimate_mode"] == "english_heuristic"
-        else "Section breakdown (estimates off):",
-    ]
+        f"| Words: {display(result['total_words'])}"
+    )
+    mode = result["estimate_mode"]
+    heading(
+        "Section breakdown (estimates off)" if mode == "off" else "Section breakdown (English estimates)"
+    )
+    if mode == "english_cmudict":
+        coverage = result["dictionary_coverage"]
+        out.append(
+            f"Words counted by dictionary: {coverage['resolved']} | "
+            f"Heuristic fallback: {coverage['fallback']}"
+        )
+    if markdown:
+        out.extend(
+            [
+                "",
+                "| Label line | Section | Lines | Words | Syllables per line |",
+                "| ---: | --- | ---: | ---: | --- |",
+            ]
+        )
     for sec in result["sections"]:
         counts = ", ".join(str(display(n)) for n in sec["syllables"])
-        pacing = f" | syllables per line: {counts}" if sec["median_syllables"] is not None else ""
-        out.append(
-            f"  - [{sec['name']}] (line {sec['line_number']}): "
-            f"{quantity(sec['lines'], 'line')}, {quantity(sec['words'], 'word')}{pacing}"
-        )
+        if markdown:
+            out.append(
+                f"| {sec['line_number']} | {literal(sec['name'])} | {sec['lines']} "
+                f"| {display(sec['words'])} | {counts or '—'} |"
+            )
+        else:
+            pacing = f" | syllables per line: {counts}" if sec["median_syllables"] is not None else ""
+            out.append(
+                f"  - [{sec['name']}] (line {sec['line_number']}): "
+                f"{quantity(sec['lines'], 'line')}, {quantity(sec['words'], 'word')}{pacing}"
+            )
 
     if result["long_lines"]:
-        out.extend(["", f"Lines over {result['max_syllables_threshold']} estimated syllables:"])
+        heading(f"Lines over {result['max_syllables_threshold']} estimated syllables")
         for item in result["long_lines"]:
-            suffix = f": {item['text']}" if "text" in item else ""
-            out.append(f"  - Line {item['line_number']} [{item['section']}] (~{item['syllables']} syl){suffix}")
+            suffix = f": {literal(item['text'])}" if "text" in item else ""
+            out.append(
+                f"  - Line {item['line_number']} [{literal(item['section'])}] (~{item['syllables']} syl){suffix}"
+            )
 
     if result["rhythm_outliers"]:
-        out.extend(["", "Rhythm suggestions (read these lines against their neighbors):"])
+        heading("Rhythm suggestions (read these lines against their neighbors)")
         for item in result["rhythm_outliers"]:
             out.append(
                 f"  - Line {item['line_number']}: ~{item['syllables']} syllables vs section median "
@@ -329,32 +685,60 @@ def format_report(result: dict) -> str:
             )
 
     if result["verse_comparisons"]:
-        out.extend(["", "Verse comparisons (by line position):"])
+        heading("Verse comparisons (by line position)")
         for pair in result["verse_comparisons"]:
-            note = (f"  - Labels at lines {pair['previous_section']} and {pair['current_section']}: "
-                    f"{pair['previous_lines']} vs {pair['current_lines']} lyric lines.")
+            note = (
+                f"  - Labels at lines {pair['previous_section']} and {pair['current_section']}: "
+                f"{pair['previous_lines']} vs {pair['current_lines']} lyric lines."
+            )
             if pair["pairs"]:
                 peak = max(pair["pairs"], key=lambda p: abs(p["syllable_delta"]))
                 if peak["syllable_delta"]:
-                    note += (f" Largest change from line {peak['previous_line']} to {peak['current_line']}: "
-                             f"{peak['syllable_delta']:+d} estimated syllables.")
+                    note += (
+                        f" Largest change from line {peak['previous_line']} to {peak['current_line']}: "
+                        f"{peak['syllable_delta']:+d} estimated syllables."
+                    )
                 else:
                     note += " All comparable lines have matching estimates."
             out.append(note)
 
     if result["chorus_comparisons"]:
-        out.extend(["", "Chorus comparisons (case and punctuation ignored):"])
+        heading("Chorus comparisons")
         for pair in result["chorus_comparisons"]:
-            note = (f"  - Labels at lines {pair['previous_section']} and {pair['current_section']}: "
-                    f"{pair['match'].replace('_', ' ')}. "
-                    f"{pair['shared_lines']} of {pair['current_lines']} current lines reused "
-                    f"from {pair['previous_lines']} earlier lines.")
+            note = (
+                f"Labels at lines {pair['previous_section']} and {pair['current_section']}: "
+                f"{pair['match'].replace('_', ' ')}. "
+                f"{pair['shared_lines']} of {pair['current_lines']} current lines reused "
+                f"from {pair['previous_lines']} earlier lines."
+            )
             if pair["new_lines"]:
                 note += " New or changed lines: " + ", ".join(map(str, pair["new_lines"])) + "."
-            out.append(note)
+            if markdown:
+                out.extend(
+                    ["", note, "", "| Change | Previous line | Current line |", "| --- | ---: | ---: |"]
+                )
+            else:
+                out.append("  - " + note)
+            for change in pair["changes"]:
+                left, right = change["previous_line"] or "-", change["current_line"] or "-"
+                if markdown:
+                    out.append(f"| {change['kind']} | {left} | {right} |")
+                else:
+                    out.append(f"    {change['kind']:<9} {left:>3} -> {right}")
+
+    if result["rhyme_schemes"]:
+        heading("End rhymes by section")
+        for scheme in result["rhyme_schemes"]:
+            out.append(f"  - Section at line {scheme['section_line']}: {scheme['scheme']}")
+            for row in scheme["lines"]:
+                detail = f" ({row['status']})" if row["status"] != "resolved" else ""
+                if "repeat_of" in row:
+                    detail += f" (same word as line {row['repeat_of']})"
+                word = " " + row["word"] if "word" in row else ""
+                out.append(f"    - Line {row['line_number']}: {row['group']}{word}{detail}")
 
     if result["warnings"]:
-        out.extend(["", "Warnings:"])
+        heading("Warnings")
         out.extend(f"  - {warning}" for warning in result["warnings"])
 
     if not result["long_lines"] and not result["warnings"]:
@@ -363,20 +747,56 @@ def format_report(result: dict) -> str:
     return "\n".join(out)
 
 
+def format_markdown(result: dict) -> str:
+    """Render a report suitable for a Markdown file or review comment."""
+    return format_report(result, markdown=True)
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse normally echoes invalid option values, including paths.
+        if "--redact" in sys.argv[1:]:
+            message = "Invalid options or unreadable input. Use --help to check accepted formats."
+        super().error(message)
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = _Parser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
     parser.add_argument("file", help="UTF-8 lyric file, or - for standard input")
-    parser.add_argument("--json", action="store_true", help="Output JSON")
-    parser.add_argument("--redact", action="store_true", help="Hide lyric text and section names in reports")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true", help="Output JSON")
+    output.add_argument("--markdown", action="store_true", help="Output a Markdown review")
+    parser.add_argument("--redact", action="store_true", help="Hide lyrics, section names and rhyme words")
     parser.add_argument("--strict", action="store_true", help="Exit 1 for warnings or over-limit lines")
     parser.add_argument("--no-chorus", action="store_true", help="Allow songs without a chorus or hook")
+    parser.add_argument("--cmudict", type=Path, help="Use a local UTF-8 CMUdict file for English estimates")
+    parser.add_argument(
+        "--rhyme", action="store_true", help="Show English end rhyme groups (requires --cmudict)"
+    )
     pacing = parser.add_mutually_exclusive_group()
     pacing.add_argument("--structure-only", action="store_true", help="Skip word and syllable estimates")
-    pacing.add_argument("--max-syllables", type=int, default=14, help="Estimated syllable limit (default 14)")
+    pacing.add_argument(
+        "--max-syllables", type=int, default=14, help="Estimated syllable limit (default 14)"
+    )
     args = parser.parse_args()
     if args.max_syllables < 1:
         parser.error("--max-syllables must be a positive integer")
+    if args.rhyme and not args.cmudict:
+        parser.error("--rhyme requires --cmudict PATH")
+    if args.structure_only and args.cmudict:
+        parser.error("--structure-only conflicts with --cmudict")
+
+    dictionary = None
+    if args.cmudict:
+        try:
+            if not args.cmudict.is_file():
+                parser.error("expected a readable pronunciation dictionary")
+            dictionary = load_cmudict(args.cmudict)
+        except (OSError, UnicodeDecodeError):
+            parser.error("expected a readable UTF-8 pronunciation dictionary")
+        except ValueError as error:
+            parser.error(str(error))
 
     try:
         if args.file == "-":
@@ -392,10 +812,21 @@ def main() -> int:
         parser.error("could not read input. Check file permissions")
 
     result = analyze_lyrics(
-        text, args.max_syllables, require_chorus=not args.no_chorus,
-        structure_only=args.structure_only, redact=args.redact,
+        text,
+        args.max_syllables,
+        require_chorus=not args.no_chorus,
+        structure_only=args.structure_only,
+        redact=args.redact,
+        cmudict=dictionary,
+        rhyme=args.rhyme,
     )
-    print(json.dumps(result, indent=2, ensure_ascii=False) if args.json else format_report(result))
+    # Keep the CLI's UTF-8 contract when stdout is piped on Windows.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        print(format_report(result, markdown=args.markdown))
     return 1 if args.strict and (result["warnings"] or result["long_lines"]) else 0
 
 

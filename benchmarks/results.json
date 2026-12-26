@@ -1,0 +1,20 @@
+{
+  "version": "0.3.0",
+  "sha256": "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22",
+  "all": {
+    "words": 115895,
+    "exact": 108508,
+    "agreement_percent": 93.626,
+    "mean_absolute_error": 0.06609,
+    "under": 4373,
+    "over": 3014
+  },
+  "ces_ges": {
+    "words": 388,
+    "exact": 367,
+    "agreement_percent": 94.588,
+    "mean_absolute_error": 0.05928,
+    "under": 7,
+    "over": 14
+  }
+}

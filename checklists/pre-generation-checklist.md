@@ -18,4 +18,4 @@
 - [ ] Check what you are sharing and make sure you can use the words, voices and recordings.
 - [ ] Review tempo, style and vocal settings before generating. Keep private lyrics out of public links and issue reports.
 
-[Try a short example](../README.md) · [Compare eight arrangement ideas](https://github.com/ai-song-generator/ai-music-prompt-templates/blob/main/examples/try.md)
+[Try a short example](../README.md) · [Explore music arrangements](https://github.com/ai-song-generator/ai-music-prompt-templates/blob/main/examples/try.md)

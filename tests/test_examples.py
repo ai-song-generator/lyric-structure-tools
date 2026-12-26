@@ -29,14 +29,22 @@ def cli_flags(options):
 def check_draft(case):
     run = subprocess.run(
         [sys.executable, "-B", "lyric_check.py", "-", "--json", "--strict", *cli_flags(case["options"])],
-        cwd=ROOT, input=case["input"], capture_output=True, encoding="utf-8", timeout=10,
+        cwd=ROOT,
+        input=case["input"],
+        capture_output=True,
+        encoding="utf-8",
+        timeout=10,
     )
     if run.stderr:
         raise AssertionError(run.stderr)
     report = json.loads(run.stdout)
     observed = dict(report, strict_exit=run.returncode)
-    for key, field in (("roles", "role"), ("syllables", "syllables"),
-                       ("medians", "median_syllables"), ("line_numbers", "line_numbers")):
+    for key, field in (
+        ("roles", "role"),
+        ("syllables", "syllables"),
+        ("medians", "median_syllables"),
+        ("line_numbers", "line_numbers"),
+    ):
         observed[key] = [section[field] for section in report["sections"]]
     return observed
 
@@ -49,8 +57,10 @@ class PublicExamples(unittest.TestCase):
         self.assertEqual(len({case["id"] for case in cases}), len(cases))
         for case in cases:
             self.assertTrue({"strict_exit", "total_lyric_lines", "findings"} <= case["expected"].keys())
-        example = next(case for case in cases if case["id"] == "night-train")
-        self.assertEqual(example["input"], (ROOT / "examples/night_train.txt").read_text(encoding="utf-8"))
+        for example_id in ("night-train", "lanterns"):
+            example = next(case for case in cases if case["id"] == example_id)
+            filename = example_id.replace("-", "_") + ".txt"
+            self.assertEqual(example["input"], (ROOT / "examples" / filename).read_text(encoding="utf-8"))
 
     def test_strict_exit_codes(self):
         show_table = __name__ == "__main__"
@@ -64,8 +74,10 @@ class PublicExamples(unittest.TestCase):
                 actual = {key: report[key] for key in expected}
                 if show_table:
                     status = "PASS" if actual == expected else "FAIL"
-                    print(f"{case['id']} | {expected['strict_exit']} | {actual['strict_exit']} | {status}",
-                          flush=True)
+                    print(
+                        f"{case['id']} | {expected['strict_exit']} | {actual['strict_exit']} | {status}",
+                        flush=True,
+                    )
                 self.assertEqual(actual, expected)
 
 
