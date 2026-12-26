@@ -40,7 +40,7 @@ Use `--redact` for a review you intend to share. It replaces labels with numbere
 
 ## Section names
 
-The parser trims outer spaces, folds case, collapses whitespace and accepts a trailing number with or without a space. For instance, `[Final   HOOK 2]` and `[副歌2]` both have the role `chorus`. Only complete labels match.
+The parser trims outer spaces, folds case, collapses whitespace and accepts a trailing ASCII or full-width number with or without a space. The full-width digits are recognized only in that numeric suffix. For instance, `[Final   HOOK 2]`, `[副歌2]` and `[副歌２]` all have the role `chorus`. Only complete labels match.
 
 | Role | Labels |
 | --- | --- |
