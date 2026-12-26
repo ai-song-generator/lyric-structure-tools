@@ -985,6 +985,39 @@
         "findings": [],
         "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 5, "previous_lines": 2, "current_lines": 3, "match": "variation", "shared_lines": 2, "new_lines": [6], "changes": [{"kind": "added", "previous_line": null, "current_line": 6}, {"kind": "unchanged", "previous_line": 2, "current_line": 7}, {"kind": "unchanged", "previous_line": 3, "current_line": 8}]}]
       }
+    },
+    {
+      "id": "portuguese-numbered-verse",
+      "input": "[Verso 2]\nUm\n\n[REFRÃO]\nDois",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "roles": ["verse", "chorus"]
+      }
+    },
+    {
+      "id": "portuguese-decomposed-refrain",
+      "input": "[Refra\u0303o]\nDois",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 1,
+        "findings": [],
+        "roles": ["chorus"]
+      }
+    },
+    {
+      "id": "portuguese-pre-and-post",
+      "input": "[Pré-Refrão]\nUm\n\n[Pós-Refrão]\nDois",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 2,
+        "findings": [{"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}],
+        "roles": ["other", "other"]
+      }
     }
   ]
 }
