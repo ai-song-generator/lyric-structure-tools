@@ -217,7 +217,7 @@ def estimate_line_syllables(line: str, cmudict: Optional[Dictionary] = None) -> 
 def section_role(name: str) -> str:
     """Only complete labels match. Never treat a pre-chorus as a chorus."""
     normalized = " ".join(unicodedata.normalize("NFC", name.casefold()).split())
-    normalized = re.sub(r" ?[0-9]+$", "", normalized)
+    normalized = re.sub(r" ?[0-9\uff10-\uff19]+$", "", normalized)
     if normalized in CHORUS_NAMES:
         return "chorus"
     if normalized in VERSE_NAMES:
