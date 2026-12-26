@@ -1,0 +1,3 @@
+# Linux x86-64 CPython 3.14 wheels for the coverage job.
+coverage==7.18.0 --hash=sha256:425f0b8fa746ecaf110ed3f831295feaf67d6ee539b9887d17c07504d0d464e8
+ruff==0.17.8 --hash=sha256:c7bd5ecaa7d7546b337e0219be60a935b1bb9ef390fa337c7879b691bc022824

@@ -1,26 +1,48 @@
 # Lyric Structure Tools
 
-Catch broken section labels, compare verse lengths and see which lines return in the chorus. See which lines are unusually long or short for their section. The Python script runs offline with the standard library. No extra packages, account, or API key needed.
+[English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Español](README.es.md)
 
-**[Download the standalone script](https://github.com/ai-song-generator/lyric-structure-tools/releases/download/v0.2.0/lyric_check.py)** · [Try the Night Train example](examples/night_train.txt) · [Read the rules](RULES.md)
+[![Checks](https://github.com/ai-song-generator/lyric-structure-tools/actions/workflows/checks.yml/badge.svg)](https://github.com/ai-song-generator/lyric-structure-tools/actions/workflows/checks.yml)
+[![Release](https://img.shields.io/github/v/release/ai-song-generator/lyric-structure-tools)](https://github.com/ai-song-generator/lyric-structure-tools/releases/latest)
+![Python 3.8 or later](https://img.shields.io/badge/python-3.8%2B-3973a6)
+[![MIT](https://img.shields.io/badge/license-MIT-9cc955)](LICENSE)
 
-## Check a draft
+**Which line changed in the last chorus? Which verse runs long?** Compare sections, find uneven lines and map English end rhymes on your own computer. The script uses the Python standard library. No sign-in, network request or API key.
 
-With Python 3.8 or newer, [download the repository](https://github.com/ai-song-generator/lyric-structure-tools/archive/refs/heads/main.zip) and open the extracted directory, or clone it with Git.
+[Download the script](https://github.com/ai-song-generator/lyric-structure-tools/releases/download/v0.3.0/lyric_check.py) · [See a report](docs/lanterns.md) · [Rules](RULES.md) · [English benchmark](BENCHMARKS.md)
+
+![Terminal excerpts showing the Lanterns rhyme scheme and the lines removed, moved and rewritten in its final chorus](assets/demo.gif)
+
+## Try it in a minute
+
+Use Python 3.8+ and [unpack the examples](https://github.com/ai-song-generator/lyric-structure-tools/archive/refs/tags/v0.3.0.zip), or run these commands.
 
 ```sh
 git clone https://github.com/ai-song-generator/lyric-structure-tools.git
 cd lyric-structure-tools
-python3 lyric_check.py examples/sample_lyrics.txt
+python3 lyric_check.py examples/lanterns.txt --cmudict examples/lanterns.dict --rhyme
 ```
 
-The [sample draft](examples/sample_lyrics.txt) has two verses, two choruses and a bridge. Its summary reads
+Open [Lanterns](examples/lanterns.txt) alongside [the report](docs/lanterns.md). In the opening verse, *rain* pairs with *train* and *stone* with *alone*. The scheme is **ABAB**. Follow the chorus by source line.
 
-```text
-Sections: 5 | Lyric lines: 18 | Words: 144
+| Earlier | Final | What changed |
+| ---: | ---: | --- |
+| 9 | 15 | The second line moved to the front. |
+| 10 | — | The line disappeared. |
+| 12 | 18 | A word changed at the end of the phrase. |
+| — | 19 | A new line closes the song. |
+
+The [small handwritten dictionary](examples/lanterns.dict) covers just the example endings. For your own work, supply a [local pronunciation dictionary](BENCHMARKS.md#reproduce-the-comparison) or leave out both flags for ordinary checks. The rhyme report uses stressed vowel sounds and the phones after them. Unresolved readings show `?`. The letters describe pronunciation within each section. A singer can make a different choice.
+
+## Choose an output
+
+```sh
+python3 lyric_check.py examples/slow_spin.txt --markdown --redact
+python3 lyric_check.py examples/sample_lyrics.txt --strict --json
+python3 lyric_check.py examples/lanterns.txt --structure-only
 ```
 
-Try `python3 lyric_check.py examples/sample_lyrics.txt --max-syllables 3` to see all 18 lines flagged. The normal limit is 14. Read flagged lines aloud at the intended tempo before deciding where to cut.
+Use `--redact` for shared reports. Normal output can include your words. To install `lyric-check` in an active virtual environment, run `python3 -m pip install .` from the project directory. See [the Python API, JSON Schema, pre-commit and Actions examples](docs/integrations.md).
 
 ## Which line should I try singing twice?
 
@@ -74,7 +96,7 @@ Run `python3 lyric_check.py examples/slow_spin.txt --strict` on the [complete dr
 ## Choose the checks
 
 - Reserve square brackets for section labels. Put one label on its own line and leave a blank line before the next section. Fix `[Verse][Bridge]` or `[Verse] More words` before reviewing counts. The checker skips those lines and flags their location.
-- A chorus needs at least one lyric line. `[Chorus]`, `[Hook]`, `[Chorus 2]`, `[Final Chorus]`, `[副歌]` and `[Coro]` count. `[Pre-Chorus]` and `[Post-Chorus]` have separate roles. Use `--no-chorus` for a form without a refrain.
+- A chorus needs at least one lyric line. `[Chorus]`, `[Hook]`, `[Chorus 2]`, `[Final Chorus]`, `[副歌]` and `[Coro]` count. `[Pre-Chorus]` and `[Post-Chorus]` both count as `other`. Use `--no-chorus` for a form without a refrain.
 - You can leave explicit instrumental cues such as `[Guitar Solo]` or `[Instrumental Break]` empty within a song. An empty `[Intro]`, `[Bridge]` or custom section gets a warning. Write `[Instrumental Intro]` for an opening without vocals. A draft still needs at least one lyric line.
 - Use `--structure-only` for any language. This keeps section checks and comparisons and skips word and syllable estimates. The default English heuristic counts vowel groups with simple ending rules. It cannot identify languages written with ASCII letters or account for every pronunciation. Numbers, accented letters and other scripts skip estimates for the entire affected line. The report identifies skipped lines and shows affected word totals as `n/a` (`null` in JSON). Eligible lines still get checked.
 
@@ -98,8 +120,10 @@ Read `warnings`, `long_lines` and `unestimated_lines` as before. The JSON report
 
 ## Reproduce the results
 
-Run `python3 tests/test_examples.py` to compare expected and actual strict exit codes, rule IDs, line numbers and selected analysis details for [78 public drafts](tests/fixtures.json). The [test runner](tests/test_examples.py) includes the original 20 cases and seven vocal layouts from the music prompt templates. A deliberate warning should return 1.
+Run `python3 tests/test_examples.py` to compare expected and actual strict exit codes, rule IDs, line numbers and selected analysis details for [90 portable cases](tests/fixtures.json). The [test runner](tests/test_examples.py) includes the original 20 cases and seven vocal layouts from the music prompt templates. A deliberate warning should return 1.
 
 Run `python3 -m unittest discover -s tests -v` for the full suite including those drafts, the walkthrough, CLI errors and redaction. The cases test reproducibility. Only you can judge how the words fit a melody.
 
-[Songwriting checklist](checklists/pre-generation-checklist.md) · [Music prompt templates](https://github.com/ai-song-generator/ai-music-prompt-templates) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+[Songwriting checklist](checklists/pre-generation-checklist.md) · [Music prompt templates](https://github.com/ai-song-generator/ai-music-prompt-templates)
+
+[Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)

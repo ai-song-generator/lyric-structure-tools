@@ -1,0 +1,252 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Lyric Structure Tools report, rules 0.3.0",
+  "description": "A single analyzed draft. Source positions are one-based. Redaction omits long-line text and rhyme words, and replaces section names with numbered labels.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rules_version", "estimate_mode", "dictionary_coverage", "rhyme_schemes",
+    "total_sections", "total_lyric_lines", "total_words", "max_syllables_threshold",
+    "sections", "long_lines", "unestimated_lines", "warnings", "findings",
+    "rhythm_outliers", "verse_comparisons", "chorus_comparisons"
+  ],
+  "properties": {
+    "rules_version": {"const": "0.3.0"},
+    "estimate_mode": {"enum": ["english_heuristic", "english_cmudict", "off"]},
+    "dictionary_coverage": {
+      "description": "Word occurrences on eligible lines, including repeated words.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["resolved", "fallback"],
+      "properties": {
+        "resolved": {"$ref": "#/definitions/count"},
+        "fallback": {"$ref": "#/definitions/count"}
+      }
+    },
+    "rhyme_schemes": {"type": "array", "items": {"$ref": "#/definitions/rhymeScheme"}},
+    "total_sections": {"$ref": "#/definitions/count"},
+    "total_lyric_lines": {"$ref": "#/definitions/count"},
+    "total_words": {"type": ["integer", "null"], "minimum": 0},
+    "max_syllables_threshold": {"type": ["integer", "null"], "minimum": 1},
+    "sections": {"type": "array", "items": {"$ref": "#/definitions/section"}},
+    "long_lines": {"type": "array", "items": {"$ref": "#/definitions/longLine"}},
+    "unestimated_lines": {"$ref": "#/definitions/lineNumbers"},
+    "warnings": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "findings": {"type": "array", "items": {"$ref": "#/definitions/finding"}},
+    "rhythm_outliers": {"type": "array", "items": {"$ref": "#/definitions/outlier"}},
+    "verse_comparisons": {"type": "array", "items": {"$ref": "#/definitions/verseComparison"}},
+    "chorus_comparisons": {"type": "array", "items": {"$ref": "#/definitions/chorusComparison"}}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"estimate_mode": {"const": "english_cmudict"}}},
+      "then": {"properties": {"dictionary_coverage": {"type": "object"}}},
+      "else": {
+        "properties": {
+          "dictionary_coverage": {"type": "null"},
+          "rhyme_schemes": {"maxItems": 0}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"estimate_mode": {"const": "off"}}},
+      "then": {
+        "properties": {
+          "total_words": {"type": "null"},
+          "max_syllables_threshold": {"type": "null"},
+          "long_lines": {"maxItems": 0},
+          "unestimated_lines": {"maxItems": 0},
+          "rhythm_outliers": {"maxItems": 0},
+          "verse_comparisons": {"items": {"properties": {"pairs": {"maxItems": 0}}}},
+          "sections": {
+            "items": {
+              "properties": {
+                "words": {"type": "null"},
+                "median_syllables": {"type": "null"},
+                "syllables": {"items": {"type": "null"}}
+              }
+            }
+          }
+        }
+      },
+      "else": {"properties": {"max_syllables_threshold": {"type": "integer"}}}
+    }
+  ],
+  "definitions": {
+    "count": {"type": "integer", "minimum": 0},
+    "positive": {"type": "integer", "minimum": 1},
+    "lineNumbers": {
+      "type": "array",
+      "items": {"$ref": "#/definitions/positive"},
+      "uniqueItems": true
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "line_number", "role", "lines", "words", "syllables", "line_numbers", "median_syllables"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "line_number": {"$ref": "#/definitions/positive"},
+        "role": {"enum": ["verse", "chorus", "instrumental", "other"]},
+        "lines": {"$ref": "#/definitions/count"},
+        "words": {"type": ["integer", "null"], "minimum": 0},
+        "syllables": {
+          "type": "array",
+          "description": "One estimate or null for each source line in line_numbers.",
+          "items": {"type": ["integer", "null"], "minimum": 1}
+        },
+        "line_numbers": {"$ref": "#/definitions/lineNumbers"},
+        "median_syllables": {"type": ["number", "null"], "minimum": 1, "multipleOf": 0.5}
+      }
+    },
+    "longLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line_number", "section", "syllables"],
+      "properties": {
+        "line_number": {"$ref": "#/definitions/positive"},
+        "section": {"type": "string", "minLength": 1},
+        "syllables": {"$ref": "#/definitions/positive"},
+        "text": {"type": "string", "minLength": 1}
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "line_number", "severity"],
+      "properties": {
+        "rule_id": {
+          "enum": [
+            "label.malformed", "label.empty", "label.spacing", "label.missing", "line.empty",
+            "draft.empty", "draft.no_lyrics", "section.empty", "chorus.missing",
+            "english.unavailable", "english.limit", "rhythm.outlier"
+          ]
+        },
+        "line_number": {"type": ["integer", "null"], "minimum": 1},
+        "severity": {"enum": ["advice", "warning"]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"rule_id": {"const": "rhythm.outlier"}}},
+          "then": {"properties": {"severity": {"const": "advice"}}},
+          "else": {"properties": {"severity": {"const": "warning"}}}
+        },
+        {
+          "if": {"properties": {"rule_id": {"enum": ["draft.empty", "draft.no_lyrics", "chorus.missing"]}}},
+          "then": {"properties": {"line_number": {"type": "null"}}},
+          "else": {"properties": {"line_number": {"type": "integer"}}}
+        }
+      ]
+    },
+    "outlier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line_number", "syllables", "median_syllables", "syllable_delta"],
+      "properties": {
+        "line_number": {"$ref": "#/definitions/positive"},
+        "syllables": {"$ref": "#/definitions/positive"},
+        "median_syllables": {"type": "number", "minimum": 1, "multipleOf": 0.5},
+        "syllable_delta": {"type": "number", "multipleOf": 0.5}
+      }
+    },
+    "verseComparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "previous_section", "current_section", "previous_lines", "current_lines", "pairs"],
+      "properties": {
+        "rule_id": {"const": "verse.balance"},
+        "previous_section": {"$ref": "#/definitions/positive"},
+        "current_section": {"$ref": "#/definitions/positive"},
+        "previous_lines": {"$ref": "#/definitions/positive"},
+        "current_lines": {"$ref": "#/definitions/positive"},
+        "pairs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["previous_line", "current_line", "syllable_delta"],
+            "properties": {
+              "previous_line": {"$ref": "#/definitions/positive"},
+              "current_line": {"$ref": "#/definitions/positive"},
+              "syllable_delta": {"type": "integer"}
+            }
+          }
+        }
+      }
+    },
+    "chorusComparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id", "previous_section", "current_section", "previous_lines", "current_lines",
+        "match", "shared_lines", "new_lines", "changes"
+      ],
+      "properties": {
+        "rule_id": {"const": "chorus.return"},
+        "previous_section": {"$ref": "#/definitions/positive"},
+        "current_section": {"$ref": "#/definitions/positive"},
+        "previous_lines": {"$ref": "#/definitions/positive"},
+        "current_lines": {"$ref": "#/definitions/positive"},
+        "match": {"enum": ["repeat", "reordered", "variation", "no_shared_lines"]},
+        "shared_lines": {"$ref": "#/definitions/count"},
+        "new_lines": {"$ref": "#/definitions/lineNumbers"},
+        "changes": {"type": "array", "minItems": 1, "items": {"$ref": "#/definitions/change"}}
+      }
+    },
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "previous_line", "current_line"],
+      "properties": {
+        "kind": {"enum": ["added", "removed", "modified", "moved", "unchanged"]},
+        "previous_line": {"type": ["integer", "null"], "minimum": 1},
+        "current_line": {"type": ["integer", "null"], "minimum": 1}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "added"}}},
+          "then": {"properties": {"previous_line": {"type": "null"}}},
+          "else": {"properties": {"previous_line": {"type": "integer"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "removed"}}},
+          "then": {"properties": {"current_line": {"type": "null"}}},
+          "else": {"properties": {"current_line": {"type": "integer"}}}
+        }
+      ]
+    },
+    "rhymeScheme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["section_line", "scheme", "lines"],
+      "properties": {
+        "section_line": {"$ref": "#/definitions/positive"},
+        "scheme": {"type": "string", "pattern": "^[A-Z?]+( [A-Z?]+)*$"},
+        "lines": {"type": "array", "minItems": 1, "items": {"$ref": "#/definitions/rhymeLine"}}
+      }
+    },
+    "rhymeLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line_number", "status", "group"],
+      "properties": {
+        "line_number": {"$ref": "#/definitions/positive"},
+        "status": {"enum": ["resolved", "unknown", "unsupported", "ambiguous", "unstressed"]},
+        "group": {"type": "string"},
+        "word": {"type": "string", "pattern": "^[a-z]+('[a-z]+)*$"},
+        "repeat_of": {"$ref": "#/definitions/positive"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"status": {"const": "resolved"}}},
+          "then": {"properties": {"group": {"pattern": "^[A-Z]+$"}}},
+          "else": {"properties": {"group": {"const": "?"}}}
+        },
+        {
+          "if": {"properties": {"status": {"const": "unsupported"}}},
+          "then": {"properties": {"word": false, "repeat_of": false}}
+        }
+      ]
+    }
+  }
+}

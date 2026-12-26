@@ -9,22 +9,83 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONUTF8: "1"
+
 jobs:
-  checks:
-    name: Lyric checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  compatibility:
+    name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            python: "3.8"
+          - os: ubuntu-22.04
+            python: "3.9"
+          - os: ubuntu-latest
+            python: "3.10"
+          - os: ubuntu-latest
+            python: "3.11"
+          - os: ubuntu-latest
+            python: "3.12"
+          - os: ubuntu-latest
+            python: "3.13"
+          - os: macos-latest
+            python: "3.14"
+          - os: windows-latest
+            python: "3.14"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
+          python-version: ${{ matrix.python }}
+      - run: "python -m pip install --only-binary=:all: --require-hashes -r requirements-dev.txt"
+      - run: python -B -m unittest discover -s tests -v
+      - run: python -m pip install --no-deps .
+      - run: lyric-check --strict --redact examples/lanterns.txt
+
+  checks:
+    name: Lyric checks
+    needs: compatibility
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require every compatibility job to pass
+        if: needs.compatibility.result != 'success'
+        run: exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
           python-version: "3.14"
-      - name: Run the portable corpus and CLI regression tests
-        run: python -m unittest discover -s tests -v
-      - name: Check all published drafts
+      - run: "python -m pip install --only-binary=:all: --require-hashes -r requirements-dev.txt"
+      - run: "python -m pip install --only-binary=:all: --require-hashes -r requirements-ci.txt"
+      - name: Check imports, local links and anchors
+        run: |
+          ruff check .
+          python scripts/check_docs.py
+      - name: Test the library and command-line processes
+        run: |
+          coverage run -m unittest discover -s tests -v
+          coverage combine
+          coverage report -m --fail-under=95
+      - name: Check every draft and compare the published Markdown
         run: |
           for draft in examples/*.txt; do
             python lyric_check.py --strict --redact "$draft"
           done
+          python lyric_check.py examples/lanterns.txt --cmudict examples/lanterns.dict --rhyme --markdown | diff -u docs/lanterns.md -
+          python -m pip install --no-deps .
+          lyric-check-files examples/*.txt
+      - name: Rehearse the release without publishing
+        run: |
+          python scripts/build_release.py "$RUNNER_TEMP/downloads"
+          cd "$RUNNER_TEMP/downloads"
+          sha256sum -c SHA256SUMS

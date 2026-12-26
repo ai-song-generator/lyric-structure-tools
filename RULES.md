@@ -1,26 +1,34 @@
-# Lyric checks, rules version 0.2.0
+# Lyric checks, rules version 0.3.0
 
-Run `python3 lyric_check.py examples/night_train.txt --json --redact` to see the fields described here. For a Python project, place `lyric_check.py` on the import path and pass a string directly.
+Run `python3 lyric_check.py examples/night_train.txt --json --redact` to inspect the report. Use `-` as the file name for UTF-8 standard input. Choose one output format per run. Plain text is the default, `--json` exposes all fields and `--markdown` produces a review with section and chorus tables.
 
 ```python
-from lyric_check import analyze_lyrics
+from pathlib import Path
+from lyric_check import analyze_lyrics, format_markdown, load_cmudict
 
-report = analyze_lyrics("[Hook]\nWaited for the last train", redact=True)
-print(report["sections"][0]["syllables"])  # [6]
+draft = Path("examples/lanterns.txt").read_text(encoding="utf-8")
+dictionary = load_cmudict("examples/lanterns.dict")
+report = analyze_lyrics(draft, cmudict=dictionary, rhyme=True, redact=True)
+assert report["rhyme_schemes"][0]["scheme"] == "ABAB"
+print(format_markdown(report))
 ```
+
+The Python entry point is `analyze_lyrics(text, max_syllables=14, *, require_chorus=True, structure_only=False, redact=False, cmudict=None, rhyme=False)`. It accepts a string and returns a dictionary. Pass the result to `format_report(report)` for text or `format_markdown(report)` for Markdown. Choose redaction when analyzing the draft. Both renderers use the fields already present in the report.
 
 ## Reading a report
 
 `rules_version` identifies the behavior of this release. Match on `rule_id` when processing reports. Human wording can change. Line numbers start at 1 and count blank lines. The checker accepts a leading UTF-8 byte order mark and both LF and CRLF line endings.
 
-Every entry in `findings` has a `rule_id`, a source `line_number` (`null` for draft-wide findings) and a `severity`. In strict mode any `warning` exits 1. The original `warnings` strings and `long_lines` arrays remain available. A line above the limit stays in `long_lines` and gets an `english.limit` finding. Advice has no effect on the exit code.
+Every entry in `findings` has a `rule_id`, a source `line_number` (`null` for draft-wide findings) and a `severity`. The original `warnings` strings and `long_lines` arrays remain available. A line above the limit stays in `long_lines` and gets an `english.limit` finding. The CLI exits 0 after analysis, or 1 when `--strict` encounters a warning, including `english.limit`. Advice never affects the exit code. Invalid options, unreadable input or a bad dictionary exit 2.
+
+Use `--redact` for a review you intend to share. It replaces labels with numbered names, omits long-line text and rhyme words, and suppresses input details in CLI errors. Roles, counts, line locations, rhyme groups and repeated-word patterns remain visible. Check those details before publishing.
 
 | Rule ID | Meaning |
 | --- | --- |
-| `label.malformed` | A line with square brackets must contain exactly one bracketed label. A malformed line is skipped. |
+| `label.malformed` | A line with square brackets must contain exactly one bracketed label. A malformed line ends the previous section and is skipped. |
 | `label.empty` | A label such as `[]` starts an unnamed section. |
 | `label.spacing` | No blank line before a new section. |
-| `label.missing` | The draft starts with text before the first label. |
+| `label.missing` | Text before the first label or after a broken label starts an unnamed section. |
 | `line.empty` | A nonblank line contains no letters or numbers. It is skipped. |
 | `draft.empty` | No sections remain after parsing. |
 | `draft.no_lyrics` | Only empty instrumental cues remain. |
@@ -45,9 +53,39 @@ An instrumental cue can be empty. If you put words under it, they are checked li
 
 ## Reading the estimates
 
-In `english_heuristic` mode, each section pairs `line_numbers` with `syllables` in source order. A skipped estimate is `null`. Numbers, non-ASCII letters and combining marks skip the entire line. Remaining lines are treated as English. The checker counts short vowel groups and adjusts some endings. It estimates “waited” as two syllables and “played” as one. Pronunciation, accents, contractions, note lengths and the way a singer stretches words can change the result.
+Each section pairs `line_numbers` with `syllables` in source order. A skipped estimate is `null`. Numbers, non-ASCII letters and combining marks skip the entire line. A skipped line also makes the section and draft word totals `null`. Remaining lines are treated as English. Pronunciation, accents, contractions and how a singer stretches words can change the result.
 
-In `off` mode (`--structure-only`), word counts, threshold, medians and each syllable estimate are `null`. Line counts and refrain comparisons still work. A skipped estimate never becomes zero.
+The `estimate_mode` field records the method.
+
+- `english_heuristic` uses vowel groups, common suffixes and a small set of exceptions. It estimates “waited” as two syllables and “played” as one. See [the benchmark](BENCHMARKS.md) for coverage and limitations.
+- `english_cmudict` uses `--cmudict PATH`. Every listed reading must agree on the number of vowel phones for the checker to accept a word's count. Unknown words and conflicting counts use the heuristic. `dictionary_coverage.resolved` and `dictionary_coverage.fallback` count word occurrences on eligible lines, including repeats. In other modes `dictionary_coverage` is `null`.
+- `off` uses `--structure-only`. Word counts, threshold, medians and each syllable estimate are `null`. Line counts and refrain comparisons still work. The CLI disallows combining this flag with `--max-syllables` or `--cmudict`.
+
+### Local pronunciation files
+
+Use `load_cmudict(path)` once and pass its return value to multiple calls to `analyze_lyrics` or `estimate_line_syllables(line, cmudict=None)`. For an in-memory dictionary, `parse_cmudict(rows)` accepts an iterable of strings, one entry per string. The CLI reads a local UTF-8 file and never downloads a dictionary. [The handwritten demo](examples/lanterns.dict) covers the line endings of [Lanterns](examples/lanterns.txt). It resolves 14 of the draft's 61 words. The remaining 47 use the heuristic.
+
+An entry contains a word followed by space-separated uppercase ARPAbet phones. Each vowel requires a stress digit, such as `EY1` in `rain R EY1 N`. Letter case in the word is ignored. A numbered suffix such as `read(2)` adds a pronunciation. The parser accepts `;;;` comment lines and ignores text after `#`. It skips nonword headwords and consonant-only entries. Missing pronunciations, invalid phones or no usable entries raise `ValueError`.
+
+### English end rhymes
+
+```sh
+python3 lyric_check.py examples/lanterns.txt --cmudict examples/lanterns.dict --rhyme --markdown
+```
+
+`--rhyme` requires `--cmudict`. Each nonempty section gets a separate entry in `rhyme_schemes`, containing `section_line`, `scheme` and `lines`. With rhyme analysis off, the array is empty. The checker takes the last word on each eligible line, starts at its last primary or secondary stressed vowel, and compares that vowel and all following sounds with stress digits removed. Matching endings share a letter. For example, “rain” and “train” share `EY N`, while “stone” and “alone” share `OW N`. These four words in verse order form `ABAB`.
+
+Letters are assigned in order of first appearance. A single occurrence also gets a letter. After 26 groups, labels continue as `AA`, `AB` and the scheme includes spaces between all labels. Each line exposes `line_number`, `group`, `status` and, when available and unredacted, `word`. If the same final word occurs again, `repeat_of` points to the first such line in that section.
+
+| Status | Group | Meaning |
+| --- | --- | --- |
+| `resolved` | Letter | Listed pronunciations agree on the ending. |
+| `unknown` | `?` | No usable entry for the final word. |
+| `unsupported` | `?` | The line was ineligible for English estimation. |
+| `unstressed` | `?` | No pronunciation has a stressed vowel. |
+| `ambiguous` | `?` | Pronunciations disagree on the ending or the presence of stress. |
+
+Syllable counts and rhyme groups are independent. Two readings of “read” can agree on one syllable while ending in different vowels. Unresolved endings never trigger a strict failure by themselves. The checker makes no spelling-based guesses and does not assess near rhymes, intent or performance.
 
 ### Local rhythm
 
@@ -58,9 +96,26 @@ In `off` mode (`--structure-only`), word counts, threshold, medians and each syl
 The comparison arrays carry their own rule IDs. They are descriptive and do not add warnings. Each new nonempty section is compared to the most recent nonempty section of the same role, even across a bridge. `previous_section` and `current_section` point to the **label lines**.
 
 - `verse.balance` in `verse_comparisons` reports both line counts. Each pair compares the same lyric position and subtracts the previous estimate from the current one. Positions with a missing estimate are left out. Later lines keep their original positions.
-- `chorus.return` in `chorus_comparisons` compares whole lines after Unicode NFC normalization and case folding. Straight and curly apostrophes are removed. Runs of letters and numbers are joined with single spaces. Punctuation can separate words. The comparison does not infer semantic or melodic similarity.
+- `chorus.return` in `chorus_comparisons` compares whole lines after case folding and Unicode NFC normalization. It keeps letters, numbers and combining marks, drops straight and curly apostrophes and collapses separators to one space. Punctuation between adjacent CJK ideographs, kana or Hangul characters can be omitted without changing the match. Explicit spaces remain significant.
 
 For example, an earlier chorus with “Row” and “Ride” shares one line with a later chorus with “Row” twice. Each earlier line can be reused once. `new_lines` points to the second “Row”. A return with the same sequence is a `repeat`, the same lines in a different order are `reordered`, partial overlap is a `variation`, and zero overlap gives `no_shared_lines`. A shorter variation can have no new lines.
+
+### Reading the chorus changes
+
+Each `changes` entry contains `kind`, `previous_line` and `current_line`. Every source line appears once on its side of the comparison. A missing side is `null`. In [Lanterns](examples/lanterns.txt), the second chorus has these changes.
+
+| Kind | Previous line | Current line |
+| --- | ---: | ---: |
+| `moved` | 9 | 15 |
+| `unchanged` | 8 | 16 |
+| `removed` | 10 | |
+| `unchanged` | 11 | 17 |
+| `modified` | 12 | 18 |
+| `added` | | 19 |
+
+1. Pair exact normalized lines in occurrence order, first copy to first copy. `shared_lines` counts these matches. `new_lines` lists the unmatched current line numbers.
+2. Find a longest increasing sequence of earlier line numbers in current order. Keep the smaller earlier tail when two sequences have equal length. These matches are `unchanged`. Other exact matches are `moved`. Inserting a line does not mark every line below it as moved.
+3. Between unchanged lines, pair remaining unmatched lines in order as `modified`. Extra earlier lines are `removed` and extra current lines are `added`. This is a positional edit summary. It cannot determine the writer's intent.
 
 ## Reusing the test cases
 
@@ -70,4 +125,4 @@ For example, an earlier chorus with “Row” and “Ride” shares one line wit
 2. Compare only the fields in `expected`. Every case specifies `strict_exit`, `total_lyric_lines` and the ordered `findings` array. Emit parsing findings as lines are read, then draft checks, then section checks and rhythm advice in section order, then the missing chorus check.
 3. For `roles`, `syllables`, `line_numbers` and `medians`, collect each section's `role`, `syllables`, `line_numbers` and `median_syllables` respectively. Other expected report fields are compared directly. Preserve array order and treat numerically equal JSON numbers as equal.
 
-Run `python3 tests/test_examples.py` to see the reference implementation's results. The Python runner checks actual strict process exits as well as JSON data. Only publish invented or shareable drafts as fixtures. A redacted report still reveals lengths, roles and repetition patterns.
+Run `python3 tests/test_examples.py` to see the reference implementation's results. The Python runner checks strict process exits and JSON data. The portable cases require no dictionary. [The review tests](tests/test_review.py) cover pronunciations, output privacy, Markdown and 900 pairs of short refrains containing duplicates. Only publish invented or shareable drafts as fixtures.

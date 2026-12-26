@@ -1,0 +1,6 @@
+- id: lyric-structure
+  name: Check lyric sections (redacted)
+  language: python
+  entry: lyric-check-files
+  files: ^lyrics/.*\.txt$
+  types: [text]

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "rules_version": "0.2.0",
+  "rules_version": "0.3.0",
   "cases": [
     {
       "id": "verse-hook",
@@ -661,7 +661,7 @@
         "strict_exit": 0,
         "total_lyric_lines": 4,
         "findings": [],
-        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 5, "previous_lines": 2, "current_lines": 2, "match": "reordered", "shared_lines": 2, "new_lines": []}]
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 5, "previous_lines": 2, "current_lines": 2, "match": "reordered", "shared_lines": 2, "new_lines": [], "changes": [{"kind": "moved", "previous_line": 3, "current_line": 6}, {"kind": "unchanged", "previous_line": 2, "current_line": 7}]}]
       }
     },
     {
@@ -672,7 +672,7 @@
         "strict_exit": 0,
         "total_lyric_lines": 2,
         "findings": [],
-        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "repeat", "shared_lines": 1, "new_lines": []}]
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "repeat", "shared_lines": 1, "new_lines": [], "changes": [{"kind": "unchanged", "previous_line": 2, "current_line": 5}]}]
       }
     },
     {
@@ -683,7 +683,7 @@
         "strict_exit": 0,
         "total_lyric_lines": 4,
         "findings": [],
-        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 5, "previous_lines": 2, "current_lines": 2, "match": "variation", "shared_lines": 1, "new_lines": [7]}]
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 5, "previous_lines": 2, "current_lines": 2, "match": "variation", "shared_lines": 1, "new_lines": [7], "changes": [{"kind": "unchanged", "previous_line": 2, "current_line": 6}, {"kind": "modified", "previous_line": 3, "current_line": 7}]}]
       }
     },
     {
@@ -694,7 +694,7 @@
         "strict_exit": 0,
         "total_lyric_lines": 4,
         "findings": [],
-        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 7, "previous_lines": 1, "current_lines": 1, "match": "no_shared_lines", "shared_lines": 0, "new_lines": [8]}, {"rule_id": "chorus.return", "previous_section": 7, "current_section": 10, "previous_lines": 1, "current_lines": 1, "match": "repeat", "shared_lines": 1, "new_lines": []}]
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 7, "previous_lines": 1, "current_lines": 1, "match": "no_shared_lines", "shared_lines": 0, "new_lines": [8], "changes": [{"kind": "modified", "previous_line": 2, "current_line": 8}]}, {"rule_id": "chorus.return", "previous_section": 7, "current_section": 10, "previous_lines": 1, "current_lines": 1, "match": "repeat", "shared_lines": 1, "new_lines": [], "changes": [{"kind": "unchanged", "previous_line": 8, "current_line": 11}]}]
       }
     },
     {
@@ -705,7 +705,7 @@
         "strict_exit": 0,
         "total_lyric_lines": 2,
         "findings": [],
-        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "repeat", "shared_lines": 1, "new_lines": []}]
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "repeat", "shared_lines": 1, "new_lines": [], "changes": [{"kind": "unchanged", "previous_line": 2, "current_line": 5}]}]
       }
     },
     {
@@ -750,7 +750,7 @@
         "total_lyric_lines": 10,
         "findings": [{"rule_id": "rhythm.outlier", "line_number": 4, "severity": "advice"}],
         "verse_comparisons": [{"rule_id": "verse.balance", "previous_section": 1, "current_section": 10, "previous_lines": 3, "current_lines": 3, "pairs": [{"previous_line": 2, "current_line": 11, "syllable_delta": 0}, {"previous_line": 3, "current_line": 12, "syllable_delta": 0}, {"previous_line": 4, "current_line": 13, "syllable_delta": -5}]}],
-        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 6, "current_section": 15, "previous_lines": 2, "current_lines": 2, "match": "variation", "shared_lines": 1, "new_lines": [17]}]
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 6, "current_section": 15, "previous_lines": 2, "current_lines": 2, "match": "variation", "shared_lines": 1, "new_lines": [17], "changes": [{"kind": "unchanged", "previous_line": 7, "current_line": 16}, {"kind": "modified", "previous_line": 8, "current_line": 17}]}]
       }
     },
     {
@@ -828,6 +828,140 @@
         "total_lyric_lines": 7,
         "findings": [],
         "total_sections": 8
+      }
+    },
+    {
+      "id": "broken-heading-after-empty",
+      "input": "[Hook]\n\n[Verse\nVoice",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 1,
+        "findings": [{"rule_id": "label.malformed", "line_number": 3, "severity": "warning"}, {"rule_id": "label.missing", "line_number": 4, "severity": "warning"}, {"rule_id": "section.empty", "line_number": 1, "severity": "warning"}, {"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}],
+        "roles": ["chorus", "other"],
+        "line_numbers": [[], [4]]
+      }
+    },
+    {
+      "id": "broken-heading-with-followup",
+      "input": "[Hook]\nStamp\n[Verse][Bridge]\nSwitch\nBack\n\n[Verse]\nFly",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 1,
+        "total_lyric_lines": 4,
+        "findings": [{"rule_id": "label.malformed", "line_number": 3, "severity": "warning"}, {"rule_id": "label.missing", "line_number": 4, "severity": "warning"}],
+        "roles": ["chorus", "other", "verse"],
+        "line_numbers": [[2], [4, 5], [8]]
+      }
+    },
+    {
+      "id": "devanagari-marks",
+      "input": "[Hook]\nका\n\n[Hook]\nकी",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "no_shared_lines", "shared_lines": 0, "new_lines": [5], "changes": [{"kind": "modified", "previous_line": 2, "current_line": 5}]}]
+      }
+    },
+    {
+      "id": "thai-tone",
+      "input": "[Hook]\nพี่\n\n[Hook]\nพี",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "no_shared_lines", "shared_lines": 0, "new_lines": [5], "changes": [{"kind": "modified", "previous_line": 2, "current_line": 5}]}]
+      }
+    },
+    {
+      "id": "cjk-interior-pause",
+      "input": "[Hook]\n天色亮了\n\n[Hook]\n天色，亮了",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "repeat", "shared_lines": 1, "new_lines": [], "changes": [{"kind": "unchanged", "previous_line": 2, "current_line": 5}]}]
+      }
+    },
+    {
+      "id": "korean-pause",
+      "input": "[Hook]\n거리마다\n\n[Hook]\n거리、마다",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "repeat", "shared_lines": 1, "new_lines": [], "changes": [{"kind": "unchanged", "previous_line": 2, "current_line": 5}]}]
+      }
+    },
+    {
+      "id": "accent-nfc",
+      "input": "[Hook]\nluciérnaga\n\n[Hook]\nluciérnaga",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "repeat", "shared_lines": 1, "new_lines": [], "changes": [{"kind": "unchanged", "previous_line": 2, "current_line": 5}]}]
+      }
+    },
+    {
+      "id": "latin-word-break",
+      "input": "[Hook]\nraincoat\n\n[Hook]\nrain,coat",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "no_shared_lines", "shared_lines": 0, "new_lines": [5], "changes": [{"kind": "modified", "previous_line": 2, "current_line": 5}]}]
+      }
+    },
+    {
+      "id": "dropped-middle",
+      "input": "[Hook]\nA\nB\nC\n\n[Hook]\nA\nC",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 5,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 6, "previous_lines": 3, "current_lines": 2, "match": "variation", "shared_lines": 2, "new_lines": [], "changes": [{"kind": "unchanged", "previous_line": 2, "current_line": 7}, {"kind": "removed", "previous_line": 3, "current_line": null}, {"kind": "unchanged", "previous_line": 4, "current_line": 8}]}]
+      }
+    },
+    {
+      "id": "inserted-middle",
+      "input": "[Hook]\nA\nC\n\n[Hook]\nA\nB\nC",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 5,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 5, "previous_lines": 2, "current_lines": 3, "match": "variation", "shared_lines": 2, "new_lines": [7], "changes": [{"kind": "unchanged", "previous_line": 2, "current_line": 6}, {"kind": "added", "previous_line": null, "current_line": 7}, {"kind": "unchanged", "previous_line": 3, "current_line": 8}]}]
+      }
+    },
+    {
+      "id": "moved-duplicate",
+      "input": "[Hook]\nA\nA\nB\n\n[Hook]\nA\nB\nA",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 6,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 6, "previous_lines": 3, "current_lines": 3, "match": "reordered", "shared_lines": 3, "new_lines": [], "changes": [{"kind": "unchanged", "previous_line": 2, "current_line": 7}, {"kind": "moved", "previous_line": 4, "current_line": 8}, {"kind": "unchanged", "previous_line": 3, "current_line": 9}]}]
+      }
+    },
+    {
+      "id": "lanterns",
+      "input": "[Verse]\nOur lanterns lean into the rain\nA paper fox stands guard on stone\nWe pack our stalls beside the train\nOne yellow bulb stays lit alone\n\n[Chorus]\nFold the tent\nFind the key\nMind the glass\nWatch the wheels\nSave a seat for me\n\n[Final Chorus]\nFind the key\nFold the tent\nWatch the wheels\nSave a seat for three\nWave to the street\n",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 14,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 7, "current_section": 14, "previous_lines": 5, "current_lines": 5, "match": "variation", "shared_lines": 3, "new_lines": [18, 19], "changes": [{"kind": "moved", "previous_line": 9, "current_line": 15}, {"kind": "unchanged", "previous_line": 8, "current_line": 16}, {"kind": "removed", "previous_line": 10, "current_line": null}, {"kind": "unchanged", "previous_line": 11, "current_line": 17}, {"kind": "modified", "previous_line": 12, "current_line": 18}, {"kind": "added", "previous_line": null, "current_line": 19}]}]
       }
     }
   ]
