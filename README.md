@@ -122,7 +122,7 @@ Read `warnings`, `long_lines` and `unestimated_lines` as before. The JSON report
 
 ## Reproduce the results
 
-Run `python3 tests/test_examples.py` to compare expected and actual strict exit codes, rule IDs, line numbers and selected analysis details for [92 portable cases](tests/fixtures.json). The [test runner](tests/test_examples.py) includes the original 20 cases and seven vocal layouts from the music prompt templates. A deliberate warning should return 1.
+Run `python3 tests/test_examples.py` to compare expected and actual strict exit codes, rule IDs, line numbers and selected analysis details for [all portable cases](tests/fixtures.json). The [test runner](tests/test_examples.py) includes the original 20 cases and seven vocal layouts from the music prompt templates. A deliberate warning should return 1.
 
 Run `python3 -m unittest discover -s tests -v` for the full suite including those drafts, the walkthrough, CLI errors and redaction. The cases test reproducibility. Only you can judge how the words fit a melody.
 
