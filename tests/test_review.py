@@ -47,6 +47,8 @@ class RefrainTests(unittest.TestCase):
 
     def test_orthographic_boundaries(self):
         for before, after, repeat in [
+            ("コーヒー どうぞ", "コーヒーどうぞ", False),
+            ("コーヒどうぞ", "コーヒーどうぞ", False),
             ("待って、いて", "待っていて", True),
             ("天色，亮了", "天色亮了", True),
             ("का", "की", False),
@@ -58,6 +60,18 @@ class RefrainTests(unittest.TestCase):
             with self.subTest(before=before, after=after):
                 report = analyze_lyrics(f"[Hook]\n{before}\n\n[Chorus]\n{after}", structure_only=True)
                 self.assertEqual(report["chorus_comparisons"][0]["match"] == "repeat", repeat)
+
+    def test_punctuation_after_a_prolonged_sound_mark(self):
+        punctuated = "コーヒー、どうぞ"
+        plain = "コーヒーどうぞ"
+        for before, after in [(punctuated, plain), (plain, punctuated)]:
+            with self.subTest(before=before):
+                report = analyze_lyrics(f"[Chorus]\n{before}\n\n[Chorus]\n{after}", structure_only=True)
+                (pair,) = report["chorus_comparisons"]
+                self.assertEqual(pair["match"], "repeat")
+                self.assertEqual(pair["shared_lines"], 1)
+                self.assertEqual(pair["new_lines"], [])
+                self.assertEqual(pair["changes"], [{"kind": "unchanged", "previous_line": 2, "current_line": 5}])
 
     def test_all_changes_and_original_line_numbers(self):
         result = analyze_lyrics(DEMO.read_text(encoding="utf-8"))
