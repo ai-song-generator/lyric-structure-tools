@@ -44,8 +44,8 @@ The parser trims outer spaces, folds case, collapses whitespace and accepts a tr
 
 | Role | Labels |
 | --- | --- |
-| `verse` | Verse, Estrofa, Couplet, 主歌, ヴァース, 벌스 |
-| `chorus` | Chorus, Hook, Final Chorus, Final Hook, Refrain, Coro, Estribillo, 副歌, サビ, 후렴, 후렴구 |
+| `verse` | Verse, Verso, Estrofa, Couplet, 主歌, ヴァース, 벌스 |
+| `chorus` | Chorus, Hook, Final Chorus, Final Hook, Refrain, Refrão, Coro, Estribillo, 副歌, サビ, 후렴, 후렴구 |
 | `instrumental` | Instrumental, Instrumental Intro, Instrumental Break, Instrumental Interlude, Instrumental Outro, Guitar Solo, Bass Solo, Drum Solo, Piano Solo, Sax Solo, Saxophone Solo, 间奏, 間奏, 吉他独奏, 吉他獨奏 |
 | `other` | Any other label, including Intro, Outro, Pre-Chorus, Bridge and Rap Break |
 

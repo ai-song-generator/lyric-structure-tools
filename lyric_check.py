@@ -23,6 +23,7 @@ CHORUS_NAMES = {
     "final chorus",
     "final hook",
     "refrain",
+    "refrão",
     "coro",
     "estribillo",
     "副歌",
@@ -30,7 +31,7 @@ CHORUS_NAMES = {
     "후렴",
     "후렴구",
 }
-VERSE_NAMES = {"verse", "estrofa", "couplet", "主歌", "ヴァース", "벌스"}
+VERSE_NAMES = {"verse", "verso", "estrofa", "couplet", "主歌", "ヴァース", "벌스"}
 INSTRUMENTAL_NAMES = {
     "instrumental",
     "instrumental intro",
@@ -215,7 +216,7 @@ def estimate_line_syllables(line: str, cmudict: Optional[Dictionary] = None) -> 
 
 def section_role(name: str) -> str:
     """Only complete labels match. Never treat a pre-chorus as a chorus."""
-    normalized = " ".join(name.casefold().split())
+    normalized = " ".join(unicodedata.normalize("NFC", name.casefold()).split())
     normalized = re.sub(r" ?[0-9]+$", "", normalized)
     if normalized in CHORUS_NAMES:
         return "chorus"
