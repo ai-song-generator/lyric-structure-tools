@@ -30,9 +30,9 @@ def check_draft(case):
     run = subprocess.run(
         [sys.executable, "-B", "lyric_check.py", "-", "--json", "--strict", *cli_flags(case["options"])],
         cwd=ROOT,
-        input=case["input"],
+        # Text-mode pipes translate LF on Windows, even inside an existing CRLF.
+        input=case["input"].encode("utf-8"),
         capture_output=True,
-        encoding="utf-8",
         timeout=10,
     )
     if run.stderr:
