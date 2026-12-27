@@ -95,6 +95,10 @@ repos:
 
 With pre-commit installed, run `pre-commit install` and then `pre-commit run lyric-structure --all-files` to check existing tracked drafts. The first run fetches the hook and builds a local environment. Remove `args` to enable English estimates. Add `--no-chorus` to the list for forms without a refrain.
 
+**Unreleased:** To flag lines over seven estimated syllables in each draft, replace
+`args: [--structure-only]` with `args: [--max-syllables, "7"]`. The pinned release above
+does not support this option. With estimates enabled, the default limit is 14.
+
 The hook identifies each failing draft by its position in the current batch. To locate an issue, rerun `lyric-check` locally on the individual file with the same options and `--strict --redact`. A hook cannot prevent an unpublished file from being pushed. Keep private drafts outside shared repositories.
 
 ## GitHub Actions for public examples
