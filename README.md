@@ -9,13 +9,15 @@
 
 **Which line changed in the last chorus? Which verse runs long?** Compare sections, find uneven lines and map English end rhymes on your own computer. The script uses the Python standard library. No sign-in, network request or API key.
 
-[Download the script](https://github.com/ai-song-generator/lyric-structure-tools/releases/download/v0.4.0/lyric_check.py) · [See a report](docs/lanterns.md) · [Rules](RULES.md) · [English benchmark](BENCHMARKS.md)
+[Download the script](https://github.com/ai-song-generator/lyric-structure-tools/releases/download/v0.4.1/lyric_check.py) · [See a report](docs/lanterns.md) · [Rules](RULES.md) · [English benchmark](BENCHMARKS.md)
 
 ![Terminal excerpts showing the Lanterns rhyme scheme and the lines removed, moved and rewritten in its final chorus](assets/demo.gif)
 
+**[From music prompt to finished lyric structure](docs/prompt-to-lyrics.md)** · Turn a 92 BPM folk outline into a postcard and a reply. Fix two empty sections and compare the last line of each chorus.
+
 ## Try it in a minute
 
-Use Python 3.8+ and [unpack the examples](https://github.com/ai-song-generator/lyric-structure-tools/archive/refs/tags/v0.4.0.zip), or run these commands.
+Use Python 3.8+ and [unpack the examples](https://github.com/ai-song-generator/lyric-structure-tools/archive/refs/tags/v0.4.1.zip), or run these commands.
 
 ```sh
 git clone https://github.com/ai-song-generator/lyric-structure-tools.git

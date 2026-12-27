@@ -10,6 +10,8 @@
 
 ![Esquema de rima y versos eliminados, desplazados y modificados en el estribillo de Lanterns](assets/demo.gif)
 
+[De la idea musical a la letra completa (en inglés)](docs/prompt-to-lyrics.md) · Corrige dos secciones vacías de «Last Bus In» y descubre qué verso se convierte en respuesta en el último estribillo.
+
 ## Compara dos estribillos
 
 Descomprime el ZIP y abre la carpeta que contiene `lyric_check.py`. Basta con Python 3.8 o posterior y su biblioteca estándar. La revisión se ejecuta sin conexión, cuenta ni clave de API.

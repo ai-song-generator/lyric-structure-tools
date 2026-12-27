@@ -57,7 +57,7 @@ class PublicExamples(unittest.TestCase):
         self.assertEqual(len({case["id"] for case in cases}), len(cases))
         for case in cases:
             self.assertTrue({"strict_exit", "total_lyric_lines", "findings"} <= case["expected"].keys())
-        for example_id in ("night-train", "lanterns"):
+        for example_id in ("night-train", "lanterns", "last-bus-in"):
             example = next(case for case in cases if case["id"] == example_id)
             filename = example_id.replace("-", "_") + ".txt"
             self.assertEqual(example["input"], (ROOT / "examples" / filename).read_text(encoding="utf-8"))
