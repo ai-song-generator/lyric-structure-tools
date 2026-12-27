@@ -8,10 +8,23 @@ from typing import List, Optional
 from lyric_check import analyze_lyrics, format_report
 
 
+def _limit(value: str) -> int:
+    # argparse's default integer error echoes the argument, which might be a draft path.
+    try:
+        limit = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected a positive integer") from None
+    if limit < 1:
+        raise argparse.ArgumentTypeError("expected a positive integer")
+    return limit
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--no-chorus", action="store_true")
-    parser.add_argument("--structure-only", action="store_true")
+    pacing = parser.add_mutually_exclusive_group()
+    pacing.add_argument("--structure-only", action="store_true")
+    pacing.add_argument("--max-syllables", type=_limit, metavar="N", help="Syllable limit (default 14)")
     parser.add_argument("files", nargs="+", type=Path)
     args = parser.parse_args(argv)
     status = 0
@@ -23,7 +36,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             status = 2
             continue
         result = analyze_lyrics(
-            text, structure_only=args.structure_only, require_chorus=not args.no_chorus, redact=True
+            text,
+            max_syllables=args.max_syllables if args.max_syllables is not None else 14,
+            structure_only=args.structure_only,
+            require_chorus=not args.no_chorus,
+            redact=True,
         )
         if result["warnings"] or result["long_lines"]:
             print(f"Draft {index}")
