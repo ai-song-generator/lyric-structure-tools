@@ -14,8 +14,8 @@ from pathlib import Path
 from statistics import median
 from typing import Dict, Iterable, List, Optional, Tuple, Union
 
-VERSION = "0.4.0"
-RULES_VERSION = "0.4.0"
+VERSION = "0.4.1"
+RULES_VERSION = "0.4.1"
 SECTION_RE = re.compile(r"\[([^\[\]]*)\]")
 CHORUS_NAMES = {
     "chorus",

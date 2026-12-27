@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1
+
+- Recognize Portuguese verse and refrain labels and full-width digits at the end of supported labels. Preserve the original heading in ordinary reports.
+- Keep a Japanese chorus match when only punctuation after a prolonged sound mark changes. Preserve explicit spaces and changes to the mark itself.
+- Accept a leading byte order mark on the first in-memory pronunciation dictionary row. Keep the original line numbers for validation errors.
+- Follow [Last Bus In](docs/prompt-to-lyrics.md) from a folk outline to a checked draft. The portable suite now has 100 cases. Report consumers should use the matching rules version and schema.
+
+Thanks to @leofratu for [#6](https://github.com/ai-song-generator/lyric-structure-tools/pull/6) and [#14](https://github.com/ai-song-generator/lyric-structure-tools/pull/14), @Mahdere2 for [#11](https://github.com/ai-song-generator/lyric-structure-tools/pull/11) and @Mannerless for [#12](https://github.com/ai-song-generator/lyric-structure-tools/pull/12).
+
 ## 0.4.0
 
 - Keep matching chorus lines in order when a repeated phrase is cut or added. Pair remaining exact matches as moves before comparing rewrites. See [the rules](RULES.md) for the bounded fallback on very dense repetitions.

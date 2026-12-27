@@ -1,4 +1,4 @@
-# Lyric checks, rules version 0.4.0
+# Lyric checks, rules version 0.4.1
 
 Run `python3 lyric_check.py examples/night_train.txt --json --redact` to inspect the report. Use `-` as the file name for UTF-8 standard input. Choose one output format per run. Plain text is the default, `--json` exposes all fields and `--markdown` produces a review with section and chorus tables.
 
@@ -63,7 +63,7 @@ The `estimate_mode` field records the method.
 
 ### Local pronunciation files
 
-Use `load_cmudict(path)` once and pass its return value to multiple calls to `analyze_lyrics` or `estimate_line_syllables(line, cmudict=None)`. For an in-memory dictionary, `parse_cmudict(rows)` accepts an iterable of strings, one entry per string. The CLI reads a local UTF-8 file and never downloads a dictionary. [The handwritten demo](examples/lanterns.dict) covers the line endings of [Lanterns](examples/lanterns.txt). It resolves 14 of the draft's 61 words. The remaining 47 use the heuristic.
+Use `load_cmudict(path)` once and pass its return value to multiple calls to `analyze_lyrics` or `estimate_line_syllables(line, cmudict=None)`. For an in-memory dictionary, `parse_cmudict(rows)` accepts an iterable of strings, one entry per string. A leading byte order mark (U+FEFF) on the first row is ignored. The CLI reads a local UTF-8 file and never downloads a dictionary. [The handwritten demo](examples/lanterns.dict) covers the line endings of [Lanterns](examples/lanterns.txt). It resolves 14 of the draft's 61 words. The remaining 47 use the heuristic.
 
 An entry contains a word followed by space-separated uppercase ARPAbet phones. Each vowel requires a stress digit, such as `EY1` in `rain R EY1 N`. Letter case in the word is ignored. A numbered suffix such as `read(2)` adds a pronunciation. The parser accepts `;;;` comment lines and ignores text after `#`. It skips nonword headwords and consonant-only entries. Missing pronunciations, invalid phones or no usable entries raise `ValueError`.
 
@@ -96,7 +96,7 @@ Syllable counts and rhyme groups are independent. Two readings of “read” can
 The comparison arrays carry their own rule IDs. They are descriptive and do not add warnings. Each new nonempty section is compared to the most recent nonempty section of the same role, even across a bridge. `previous_section` and `current_section` point to the **label lines**.
 
 - `verse.balance` in `verse_comparisons` reports both line counts. Each pair compares the same lyric position and subtracts the previous estimate from the current one. Positions with a missing estimate are left out. Later lines keep their original positions.
-- `chorus.return` in `chorus_comparisons` compares whole lines after case folding and Unicode NFC normalization. It keeps letters, numbers and combining marks, drops straight and curly apostrophes and collapses separators to one space. Punctuation between adjacent CJK ideographs, kana or Hangul characters can be omitted without changing the match. Explicit spaces remain significant.
+- `chorus.return` in `chorus_comparisons` compares whole lines after case folding and Unicode NFC normalization. It keeps letters, numbers and combining marks, drops straight and curly apostrophes and collapses separators to one space. Punctuation between adjacent CJK ideographs, kana or Hangul characters can be omitted without changing the match. This includes the Japanese prolonged sound mark (U+30FC). The mark itself remains part of the line. Explicit spaces remain significant.
 
 For example, an earlier chorus with “Row” and “Ride” shares one line with a later chorus with “Row” twice. Each earlier line can be reused once. `new_lines` points to the second “Row”. A return with the same sequence is a `repeat`, the same lines in a different order are `reordered`, partial overlap is a `variation`, and zero overlap gives `no_shared_lines`. A shorter variation can have no new lines.
 

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "rules_version": "0.4.0",
+  "rules_version": "0.4.1",
   "cases": [
     {
       "id": "verse-hook",
@@ -1039,6 +1039,41 @@
         "total_lyric_lines": 2,
         "findings": [{"rule_id": "chorus.missing", "line_number": null, "severity": "warning"}],
         "roles": ["other", "other"]
+      }
+    },
+    {
+      "id": "prolonged-mark-punctuation",
+      "input": "[Chorus]\n\u30b3\u30fc\u30d2\u30fc\u3001\u3069\u3046\u305e\n\n[Chorus]\n\u30b3\u30fc\u30d2\u30fc\u3069\u3046\u305e",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "repeat", "shared_lines": 1, "new_lines": [], "changes": [{"kind": "unchanged", "previous_line": 2, "current_line": 5}]}]
+      }
+    },
+    {
+      "id": "prolonged-mark-space",
+      "input": "[Chorus]\n\u30b3\u30fc\u30d2\u30fc \u3069\u3046\u305e\n\n[Chorus]\n\u30b3\u30fc\u30d2\u30fc\u3069\u3046\u305e",
+      "options": {"structure_only": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_lyric_lines": 2,
+        "findings": [],
+        "chorus_comparisons": [{"rule_id": "chorus.return", "previous_section": 1, "current_section": 4, "previous_lines": 1, "current_lines": 1, "match": "no_shared_lines", "shared_lines": 0, "new_lines": [5], "changes": [{"kind": "modified", "previous_line": 2, "current_line": 5}]}]
+      }
+    },
+    {
+      "id": "last-bus-in",
+      "input": "[Instrumental Intro]\n\n[Verse 1]\nI pinned your postcard to the door\nTwo lines of pencil, nothing more\n\n[Chorus]\nLast bus in at half past three\nLeave the porch light on for me\n\n[Verse 2]\nThe driver folds the front doors wide\nA yellow suitcase tips outside\n\n[Chorus]\nLast bus in at half past three\nLeave the porch light on for me\n\n[Bridge]\nI catch the handle as it falls\nWe laugh and wake the dog next door\n\n[Final Chorus]\nLast bus in at half past three\nI kept the porch light on for you\n\n[Instrumental Outro]\n",
+      "options": {"redact": true},
+      "expected": {
+        "strict_exit": 0,
+        "total_sections": 8,
+        "total_lyric_lines": 12,
+        "findings": [],
+        "roles": ["instrumental", "verse", "chorus", "verse", "chorus", "other", "chorus", "instrumental"],
+        "line_numbers": [[], [4, 5], [8, 9], [12, 13], [16, 17], [20, 21], [24, 25], []]
       }
     }
   ]

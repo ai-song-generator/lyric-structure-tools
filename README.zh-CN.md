@@ -8,6 +8,8 @@
 
 ![Lanterns 的英文韵脚及副歌删改、换序演示](assets/demo.gif)
 
+[从提示词到完整歌词（英文教程）](docs/prompt-to-lyrics.md) · 跟着《Last Bus In》修正两个空段落，再看最后一遍副歌里哪句话变成了回答。
+
 ## 用十行文字试一次
 
 解压后，在 `lyric_check.py` 所在目录运行。Python 3.8 或更高版本即可，检查过程不联网，也无需安装第三方包、登录或填写 API 密钥。

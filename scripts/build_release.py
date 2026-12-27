@@ -22,6 +22,7 @@ def main():
         "night_train.txt": "examples/night_train.txt",
         "lanterns.txt": "examples/lanterns.txt",
         "lanterns.dict": "examples/lanterns.dict",
+        "last_bus_in.txt": "examples/last_bus_in.txt",
         "fixtures.json": "tests/fixtures.json",
         "report.schema.json": "docs/report.schema.json",
         "results.json": "benchmarks/results.json",
