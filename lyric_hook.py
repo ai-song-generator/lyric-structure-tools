@@ -20,11 +20,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     pacing = parser.add_mutually_exclusive_group()
     pacing.add_argument("--structure-only", action="store_true")
     pacing.add_argument(
-        "--max-syllables", type=int, default=14, metavar="N", help="Syllable limit (default 14)"
+        "--max-syllables", type=int, metavar="N", help="Syllable limit (default 14)"
     )
     parser.add_argument("files", nargs="+", type=Path)
     args = parser.parse_args(argv)
-    if args.max_syllables < 1:
+    # Older argparse versions treat an explicit default as an omitted option
+    # when checking mutually exclusive arguments.
+    if args.max_syllables is None:
+        args.max_syllables = 14
+    elif args.max_syllables < 1:
         parser.error("--max-syllables must be a positive integer")
     status = 0
     for index, file in enumerate(args.files, start=1):
