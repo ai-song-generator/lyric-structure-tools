@@ -3,11 +3,30 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from lyric_hook import main
 
 
 class HookTests(unittest.TestCase):
+    def test_invalid_arguments_never_expose_or_read_drafts(self):
+        first = "private-first.txt"
+        second = "private-second.txt"
+        for args in (
+            [first, "--max-syllables", "7", second],
+            [first, "--no-chorus", second],
+            [first, "--" + second],
+        ):
+            log = io.StringIO()
+            with self.subTest(args=args), redirect_stdout(log), redirect_stderr(log):
+                with patch.object(Path, "read_text") as read, self.assertRaises(SystemExit) as error:
+                    main(args)
+                self.assertEqual(error.exception.code, 2)
+                read.assert_not_called()
+                self.assertNotIn(first, log.getvalue())
+                self.assertNotIn(second, log.getvalue())
+                self.assertIn("Invalid hook arguments", log.getvalue())
+
     def test_limit_applies_to_each_draft(self):
         example = str(Path(__file__).resolve().parents[1] / "examples" / "night_train.txt")
         with TemporaryDirectory() as folder:

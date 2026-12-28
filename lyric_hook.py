@@ -8,25 +8,24 @@ from typing import List, Optional
 from lyric_check import analyze_lyrics, format_report
 
 
-def _limit(value: str) -> int:
-    # argparse's default integer error echoes the argument, which might be a draft path.
-    try:
-        limit = int(value)
-    except ValueError:
-        raise argparse.ArgumentTypeError("expected a positive integer") from None
-    if limit < 1:
-        raise argparse.ArgumentTypeError("expected a positive integer")
-    return limit
+class _HookParser(argparse.ArgumentParser):
+    def error(self, message):
+        # Even an unrecognized option may be a private filename.
+        super().error("Invalid hook arguments. Use --help to check the options.")
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = _HookParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--no-chorus", action="store_true")
     pacing = parser.add_mutually_exclusive_group()
     pacing.add_argument("--structure-only", action="store_true")
-    pacing.add_argument("--max-syllables", type=_limit, metavar="N", help="Syllable limit (default 14)")
+    pacing.add_argument(
+        "--max-syllables", type=int, default=14, metavar="N", help="Syllable limit (default 14)"
+    )
     parser.add_argument("files", nargs="+", type=Path)
     args = parser.parse_args(argv)
+    if args.max_syllables < 1:
+        parser.error("--max-syllables must be a positive integer")
     status = 0
     for index, file in enumerate(args.files, start=1):
         try:
@@ -37,7 +36,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             continue
         result = analyze_lyrics(
             text,
-            max_syllables=args.max_syllables if args.max_syllables is not None else 14,
+            max_syllables=args.max_syllables,
             structure_only=args.structure_only,
             require_chorus=not args.no_chorus,
             redact=True,
